@@ -371,8 +371,18 @@ export default function WorkSitesScreen() {
     <View style={[styles.container, { paddingTop: Platform.OS === 'ios' ? insets.top : 0 }]}>
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? insets.top + 10 : 16 }]}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity onPress={() => navigation.toggleDrawer()} style={styles.menuButton}>
-            <Feather name="menu" size={24} color="#0F172A" />
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Dashboard');
+              }
+            }}
+            style={styles.menuButton}
+            activeOpacity={0.7}
+          >
+            <Feather name="chevron-left" size={24} color="#0F172A" />
           </TouchableOpacity>
           <Text style={styles.title}>Work Sites</Text>
         </View>

@@ -21,6 +21,7 @@ interface Project {
   otherData?: string;
   status: 'Active' | 'Completed' | 'Planning' | 'On Hold';
   is_pinned?: boolean;
+  customFields?: any;
 }
 
 export default function ProjectsScreen() {
@@ -423,8 +424,18 @@ export default function ProjectsScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? insets.top + 10 : 16 }]}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity onPress={() => navigation.toggleDrawer()} style={styles.menuButton}>
-            <Feather name="menu" size={24} color="#0F172A" />
+          <TouchableOpacity
+            onPress={() => {
+              if (navigation?.canGoBack && navigation.canGoBack()) {
+                navigation.goBack();
+              } else {
+                navigation.navigate('Dashboard');
+              }
+            }}
+            style={styles.menuButton}
+            activeOpacity={0.7}
+          >
+            <Feather name="chevron-left" size={24} color="#0F172A" />
           </TouchableOpacity>
           <Text style={styles.title}>Projects</Text>
         </View>
