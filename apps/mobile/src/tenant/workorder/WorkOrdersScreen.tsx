@@ -709,8 +709,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
 
     const matchTab =
       activeTab === 'ALL' ||
-      (activeTab === 'IN_PROGRESS' && (wo.status === 'In Progress' || wo.status === 'Pending')) ||
-      (activeTab === 'PENDING' && (wo.status === 'Pending Approval' || wo.status === 'Pending')) ||
+      (activeTab === 'IN_PROGRESS' && wo.status !== 'Completed') ||
       (activeTab === 'COMPLETED' && wo.status === 'Completed');
 
     return matchSearch && matchTab;
@@ -775,16 +774,16 @@ export default function WorkOrdersScreen({ navigation }: any) {
             activeOpacity={0.7}
           >
             <Text style={[styles.segmentedControlText, activeTab === 'IN_PROGRESS' && styles.segmentedControlTextActive]}>
-              In Progress
+              Active
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.segmentedControlTab, activeTab === 'PENDING' && styles.segmentedControlTabActive]}
-            onPress={() => setActiveTab('PENDING')}
+            style={[styles.segmentedControlTab, activeTab === 'COMPLETED' && styles.segmentedControlTabActive]}
+            onPress={() => setActiveTab('COMPLETED')}
             activeOpacity={0.7}
           >
-            <Text style={[styles.segmentedControlText, activeTab === 'PENDING' && styles.segmentedControlTextActive]}>
-              Pending
+            <Text style={[styles.segmentedControlText, activeTab === 'COMPLETED' && styles.segmentedControlTextActive]}>
+              Completed
             </Text>
           </TouchableOpacity>
         </View>

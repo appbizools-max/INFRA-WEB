@@ -725,9 +725,9 @@ export default function WorkOrdersPage() {
   const counts = useMemo(() => {
     return {
       all: orders.length,
-      inProgress: orders.filter(o => o.status === 'In Progress').length,
-      pending: orders.filter(o => o.status === 'Pending' || o.status === 'Pending Approval' || (!o.projectId && o.status !== 'In Progress' && o.status !== 'Completed')).length,
-      completed: orders.filter(o => o.status === 'Completed' || Boolean(o.projectId)).length,
+      inProgress: orders.filter(o => o.status === 'Active' || o.status === 'In Progress' || o.status === 'Pending').length,
+      pending: orders.filter(o => o.status === 'Pending').length,
+      completed: orders.filter(o => o.status === 'Completed').length,
     };
   }, [orders]);
 
@@ -755,14 +755,10 @@ export default function WorkOrdersPage() {
       }
 
       if (statusFilter !== 'All') {
-        if (statusFilter === 'In Progress') {
-          if (order.status !== 'In Progress') return false;
-        } else if (statusFilter === 'Pending') {
-          const isPending = order.status === 'Pending' || order.status === 'Pending Approval' || (!order.projectId && order.status !== 'In Progress' && order.status !== 'Completed');
-          if (!isPending) return false;
+        if (statusFilter === 'Active') {
+          if (order.status === 'Completed' || order.status === 'Cancelled') return false;
         } else if (statusFilter === 'Completed') {
-          const isCompleted = order.status === 'Completed' || Boolean(order.projectId);
-          if (!isCompleted) return false;
+          if (order.status !== 'Completed') return false;
         }
       }
 
@@ -773,20 +769,7 @@ export default function WorkOrdersPage() {
   // Status Badge Styling
   const getStatusBadge = (orderOrStatus: any) => {
     const status = typeof orderOrStatus === 'object' && orderOrStatus !== null ? orderOrStatus.status : orderOrStatus;
-    const isCompleted = status === 'Completed' || (typeof orderOrStatus === 'object' && Boolean(orderOrStatus?.projectId));
-    const isInProgress = status === 'In Progress';
-
-    if (isInProgress) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600"></span>
-          </span>
-          In Progress
-        </span>
-      );
-    }
+    const isCompleted = status === 'Completed';
 
     if (isCompleted) {
       return (
@@ -798,12 +781,12 @@ export default function WorkOrdersPage() {
     }
 
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80">
         <span className="relative flex h-1.5 w-1.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-600"></span>
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600"></span>
         </span>
-        Pending
+        Active
       </span>
     );
   };
@@ -2167,8 +2150,7 @@ export default function WorkOrdersPage() {
           <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/60 text-xs font-semibold">
             {[
               { id: 'All', label: 'All Orders', count: counts.all },
-              { id: 'In Progress', label: 'In Progress', count: counts.inProgress },
-              { id: 'Pending', label: 'Pending', count: counts.pending },
+              { id: 'Active', label: 'Active', count: counts.inProgress },
               { id: 'Completed', label: 'Completed', count: counts.completed }
             ].map(tab => (
               <button
@@ -2332,7 +2314,7 @@ export default function WorkOrdersPage() {
                       <td className="py-4 px-5 whitespace-nowrap align-middle">
                         <div className="flex items-center gap-2.5">
                           {getStatusBadge(order)}
-                          {order.projectId ? (
+                          {order.projectId && (
                             <Link
                               to={`/tenant/project-management/${order.projectId}`}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition-colors"
@@ -2341,15 +2323,6 @@ export default function WorkOrdersPage() {
                               <Briefcase size={11} className="text-slate-500 shrink-0" />
                               <span className="font-mono">{order.projectId}</span>
                             </Link>
-                          ) : (
-                            <button
-                              onClick={() => handleOpenProjectConversionModal(order)}
-                              className="text-[11px] font-medium text-[#00705a] hover:text-emerald-800 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                              title="Assign Project Head & Convert to Project"
-                            >
-                              <Plus size={11} className="shrink-0" />
-                              Convert
-                            </button>
                           )}
                         </div>
                       </td>
