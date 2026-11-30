@@ -896,17 +896,11 @@ export default function ProjectDetailsPage() {
                                 {/* Location Node Chip */}
                                 <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs min-w-[150px] max-w-[210px] space-y-1">
                                   <div className="flex items-center justify-between gap-1">
-                                    <span className={`w-5 h-5 rounded-full text-white font-black text-[10px] flex items-center justify-center font-mono ${
-                                      isFirst ? 'bg-amber-600' : isLast ? 'bg-indigo-600' : 'bg-[#00705a]'
-                                    }`}>
+                                    <span className="w-5 h-5 rounded-full text-white font-black text-[10px] flex items-center justify-center font-mono bg-slate-900">
                                       {stop.sequenceLetter || String.fromCharCode(65 + sIdx)}
                                     </span>
-                                    <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                      stop.activity === 'LOADING'
-                                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                                        : 'bg-indigo-50 text-indigo-800 border border-indigo-200'
-                                    }`}>
-                                      {stop.activity === 'LOADING' ? 'Loading' : 'Unloading'}
+                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                      {isFirst ? 'Origin' : isLast ? 'Destination' : 'Stockyard'}
                                     </span>
                                   </div>
 
@@ -976,21 +970,15 @@ export default function ProjectDetailsPage() {
                             <div key={stop.id || sIdx} className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5">
                               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                                 <div className="flex items-center gap-2">
-                                  <span className={`w-5 h-5 rounded-full text-white font-black text-[10px] flex items-center justify-center font-mono ${
-                                    isFirst ? 'bg-amber-600' : isLast ? 'bg-indigo-600' : 'bg-[#00705a]'
-                                  }`}>
+                                  <span className="w-5 h-5 rounded-full text-white font-black text-[10px] flex items-center justify-center font-mono bg-slate-900">
                                     {stop.sequenceLetter || String.fromCharCode(65 + sIdx)}
                                   </span>
                                   <span className="text-xs font-bold text-slate-900">
                                     {isFirst ? 'Starting Location (Origin Worksite)' : isLast ? 'Ending Location (Destination Worksite)' : 'Intermediate Stockyard'}
                                   </span>
                                 </div>
-                                <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${
-                                  stop.activity === 'LOADING'
-                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                    : 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                                }`}>
-                                  {stop.activity === 'LOADING' ? 'Loading Location' : 'Unloading Location'}
+                                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-700 border-slate-200">
+                                  {isFirst ? 'Loading' : isLast ? 'Unloading' : 'Load & Unload'}
                                 </span>
                               </div>
 
