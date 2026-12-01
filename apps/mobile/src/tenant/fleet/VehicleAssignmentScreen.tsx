@@ -114,14 +114,14 @@ export default function VehicleAssignmentScreen({ navigation }: any) {
         </View>
 
         <TouchableOpacity onPress={onRefresh} style={styles.iconBtn}>
-          <Ionicons name="refresh" size={18} color="#00705a" />
+          <Ionicons name="refresh" size={18} color="#0284C7" />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#00705a']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0284C7']} />}
       >
         {/* Banner */}
         <LinearGradient
@@ -220,7 +220,7 @@ export default function VehicleAssignmentScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   appBar: {
     flexDirection: 'row',
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
   detailsGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 10,
     marginTop: 10,
@@ -395,6 +395,6 @@ const styles = StyleSheet.create({
   viewLink: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#00705a',
+    color: '#0284C7',
   },
 });

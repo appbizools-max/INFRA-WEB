@@ -184,14 +184,14 @@ export default function DispatchWaybillsScreen({ navigation }: any) {
         </View>
 
         <TouchableOpacity onPress={onRefresh} style={styles.iconBtn}>
-          <Ionicons name="refresh" size={18} color="#00705a" />
+          <Ionicons name="refresh" size={18} color="#0284C7" />
         </TouchableOpacity>
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#00705a']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0284C7']} />}
       >
         {/* Banner */}
         <LinearGradient
@@ -323,7 +323,7 @@ export default function DispatchWaybillsScreen({ navigation }: any) {
                   </View>
                   <View>
                     <Text style={styles.detLabel}>Net Stock</Text>
-                    <Text style={[styles.detVal, { color: '#00705a', fontWeight: '900', fontSize: 13 }]}>
+                    <Text style={[styles.detVal, { color: '#0284C7', fontWeight: '900', fontSize: 13 }]}>
                       {wb.netWeight} MT
                     </Text>
                   </View>
@@ -370,7 +370,7 @@ export default function DispatchWaybillsScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   appBar: {
     flexDirection: 'row',
@@ -454,8 +454,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   filterTabActive: {
-    backgroundColor: '#00705a',
-    borderColor: '#00705a',
+    backgroundColor: '#0284C7',
+    borderColor: '#0284C7',
   },
   filterTabText: {
     fontSize: 12,
@@ -544,11 +544,11 @@ const styles = StyleSheet.create({
   materialText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#00705a',
+    color: '#0284C7',
     marginTop: 2,
   },
   routeBox: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 10,
     marginTop: 10,
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
   detailsGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 10,
     marginTop: 8,
@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,

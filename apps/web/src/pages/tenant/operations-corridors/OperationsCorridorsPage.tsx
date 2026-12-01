@@ -1,16 +1,45 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Route, Milestone, MapPin, Truck, Train, Box, Plus, Search,
   RefreshCw, CheckCircle2, ArrowRight, ArrowRightLeft, ArrowLeft, Users, HardHat,
-  ChevronRight, Calendar, AlertCircle, Info, X, ShieldCheck, Gauge,
+  ChevronRight, ChevronLeft, Calendar, AlertCircle, Info, X, ShieldCheck, Gauge,
   Activity, Layers, Building2, Package, Sparkles, Trash2, UserCheck,
   Fuel, Navigation, Compass, Sliders, Settings2, ArrowUpRight, Check,
   Warehouse, ArrowUp, ArrowDown, Scale, FileText, Phone, UserPlus,
-  Eye, Filter
+  Eye, Filter, CheckSquare, Square, Clock, Lock
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { apiFetch } from '../../../lib/api';
+
+export interface CustomCaptureField {
+  id: string;
+  name: string;
+  enabled: boolean;
+}
+
+export interface StationCaptureProtocol {
+  captureVehicleNo?: boolean;
+  captureVehicleCount?: boolean;
+  captureSpeedometer?: boolean;
+  prohibitTemporaryVehicles?: boolean;
+  requireHeavyEquipment?: boolean;
+  captureDriverDetails?: boolean;
+  captureWeighbridgeWeights?: boolean;
+  captureDimensions?: boolean;
+  captureEwayBill?: boolean;
+  recordGateInTime?: boolean;
+  recordGateOutTime?: boolean;
+  recordTurnaroundTime?: boolean;
+  captureRakeDetails?: boolean;
+  captureWagonNumbers?: boolean;
+  captureRailReceipt?: boolean;
+  captureLabourCount?: boolean;
+  captureHelpersCount?: boolean;
+  captureHelperGangDetails?: boolean;
+  requireVisualInspection?: boolean;
+  requireDigitalSignoff?: boolean;
+}
 
 export interface RouteStop {
   id: string;
@@ -25,6 +54,10 @@ export interface RouteStop {
   stockyardCode?: string;
   stockyardLocation?: string;
   plannedMaterial?: string;
+  // Stockpoint / Siding Bay reference
+  stockPointId?: string | number;
+  stockPointCode?: string;
+  stockPointName?: string;
   // Rail Terminal reference
   railStationName?: string;
   railTerminalCode?: string;
@@ -36,6 +69,10 @@ export interface RouteStop {
   transportModeToNext?: 'Road' | 'Rail';
   leadTransporter?: string;
   notes?: string;
+  // Fields to Capture: Loading & Unloading Specifications
+  captureProtocol?: StationCaptureProtocol;
+  unloadingProtocol?: StationCaptureProtocol; // For intermediate Stockyards where Inward Unloading occurs
+  customFields?: CustomCaptureField[];
 }
 
 export interface TravelLegConfig {
@@ -149,7 +186,21 @@ export default function OperationsCorridorsPage() {
   const [selectedStopId, setSelectedStopId] = useState<string | null>('stop-origin');
   const [insertingModeAtIndex, setInsertingModeAtIndex] = useState<number | 'TOP' | 'SIDE_BY_SIDE' | null>(null);
 
-  // Dynamic Route Stops: Strictly Start (A) and Stop (B) by default
+  // Horizontal scroll container references
+  const flowchartScrollRef = useRef<HTMLDivElement>(null);
+  const stationsScrollRef = useRef<HTMLDivElement>(null);
+
+  const scrollContainer = (ref: React.RefObject<HTMLDivElement | null>, direction: 'left' | 'right') => {
+    if (ref.current) {
+      const scrollAmount = 280;
+      ref.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  // Dynamic Route Stops: Strictly Start (A) and Stop (B) by default (No default Road or Rail - user selects mode)
   const [routeStops, setRouteStops] = useState<RouteStop[]>([
     {
       id: 'stop-origin',
@@ -159,7 +210,14 @@ export default function OperationsCorridorsPage() {
       activity: 'LOADING',
       supervisor: '',
       supervisorPhone: '',
-      transportModeToNext: 'Road'
+      transportModeToNext: undefined,
+      captureProtocol: {
+        captureVehicleNo: true,
+        captureDriverDetails: true,
+        captureWeighbridgeWeights: true,
+        recordGateOutTime: true,
+        captureEwayBill: true
+      }
     },
     {
       id: 'stop-destination',
@@ -168,9 +226,100 @@ export default function OperationsCorridorsPage() {
       locationType: 'PROJECT_SITE',
       activity: 'UNLOADING',
       supervisor: '',
-      supervisorPhone: ''
+      supervisorPhone: '',
+      captureProtocol: {
+        captureVehicleNo: true,
+        captureWeighbridgeWeights: true,
+        recordGateInTime: true,
+        requireVisualInspection: true,
+        requireDigitalSignoff: true
+      }
     }
   ]);
+
+  // Stockpoints cache by yard ID: Record<yardId, StockPoint[]>
+  const [yardStockPoints, setYardStockPoints] = useState<Record<string, any[]>>({});
+
+  const fetchStockPointsForYard = async (yardId: string | number) => {
+    if (!yardId || yardStockPoints[String(yardId)]) return;
+    try {
+      const res = await apiFetch(`/api/tenant/stockyards/${yardId}/stock-points`);
+      if (res.ok) {
+        const data = await res.json();
+        setYardStockPoints(prev => ({
+          ...prev,
+          [String(yardId)]: Array.isArray(data) ? data : []
+        }));
+      }
+    } catch (err) {
+      console.warn('Error fetching stock points for yard:', err);
+    }
+  };
+
+  // Active sub-tab for Stockyards ('UNLOAD' vs 'LOAD')
+  const [stockyardOpTabs, setStockyardOpTabs] = useState<Record<string, 'UNLOAD' | 'LOAD'>>({});
+  // Quick custom field inputs by stopId
+  const [newCustomFieldName, setNewCustomFieldName] = useState<Record<string, string>>({});
+
+  const handleProtocolToggle = (
+    stopId: string,
+    protocolKey: keyof StationCaptureProtocol,
+    isUnloading = false
+  ) => {
+    setRouteStops(prev => prev.map(s => {
+      if (s.id !== stopId) return s;
+      const targetKey = isUnloading ? 'unloadingProtocol' : 'captureProtocol';
+      const current = s[targetKey] || {};
+      return {
+        ...s,
+        [targetKey]: {
+          ...current,
+          [protocolKey]: !current[protocolKey]
+        }
+      };
+    }));
+  };
+
+  const handleApplyProtocolsToAll = (sourceProtocol: StationCaptureProtocol, isUnload = false) => {
+    setRouteStops(prev => prev.map(s => ({
+      ...s,
+      [isUnload ? 'unloadingProtocol' : 'captureProtocol']: { ...sourceProtocol }
+    })));
+  };
+
+  const handleAddCustomField = (stopId: string) => {
+    const text = (newCustomFieldName[stopId] || '').trim();
+    if (!text) return;
+    setRouteStops(prev => prev.map(s => {
+      if (s.id !== stopId) return s;
+      const list = s.customFields || [];
+      return {
+        ...s,
+        customFields: [...list, { id: 'cf-' + Date.now(), name: text, enabled: true }]
+      };
+    }));
+    setNewCustomFieldName(prev => ({ ...prev, [stopId]: '' }));
+  };
+
+  const handleToggleCustomField = (stopId: string, fieldId: string) => {
+    setRouteStops(prev => prev.map(s => {
+      if (s.id !== stopId) return s;
+      return {
+        ...s,
+        customFields: (s.customFields || []).map(cf => cf.id === fieldId ? { ...cf, enabled: !cf.enabled } : cf)
+      };
+    }));
+  };
+
+  const handleRemoveCustomField = (stopId: string, fieldId: string) => {
+    setRouteStops(prev => prev.map(s => {
+      if (s.id !== stopId) return s;
+      return {
+        ...s,
+        customFields: (s.customFields || []).filter(cf => cf.id !== fieldId)
+      };
+    }));
+  };
 
   // Bulk Supervisor Assignment Modal State
   const [isSupervisorModalOpen, setIsSupervisorModalOpen] = useState(false);
@@ -407,39 +556,69 @@ export default function OperationsCorridorsPage() {
     setRouteStops(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
   };
 
-  // Add Intermediate Stop (Stockyard) with chosen mode of transport
-  const handleAddStop = (insertAtIndex?: number, chosenMode: 'Road' | 'Rail' = 'Road') => {
+  // Toggle transport mode for a leg
+  const handleToggleMode = (stopId: string) => {
+    setRouteStops(prev => prev.map(s => {
+      if (s.id !== stopId) return s;
+      const nextMode: 'Road' | 'Rail' = s.transportModeToNext === 'Rail' ? 'Road' : 'Rail';
+      return {
+        ...s,
+        transportModeToNext: nextMode
+      };
+    }));
+  };
+
+  // Add Intermediate Stop (Stockyard)
+  const handleAddStop = (
+    insertAtIndex?: number,
+    incomingMode?: 'Road' | 'Rail',
+    outgoingMode?: 'Road' | 'Rail'
+  ) => {
     const newId = 'stop-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
-    const firstY = stockyardsList.length > 0 ? stockyardsList[0] : null;
 
     const newStop: RouteStop = {
       id: newId,
       sequenceLetter: '',
-      name: firstY ? firstY.yardName : 'Buffer Stockyard Hub',
+      name: '',
       locationType: 'STOCKYARD',
       activity: 'UNLOADING',
-      stockyardId: firstY?.id,
-      stockyardCode: firstY?.yardCode || (firstY ? `YRD-${firstY.id}` : undefined),
-      stockyardLocation: firstY?.location,
-      transportModeToNext: chosenMode,
+      stockyardId: undefined,
+      stockyardCode: undefined,
+      stockyardLocation: undefined,
+      transportModeToNext: outgoingMode,
       supervisor: '',
-      supervisorPhone: ''
+      supervisorPhone: '',
+      unloadingProtocol: {
+        captureVehicleNo: true,
+        captureWeighbridgeWeights: true,
+        recordGateInTime: true
+      },
+      captureProtocol: {
+        captureVehicleNo: true,
+        captureDriverDetails: true,
+        captureWeighbridgeWeights: true,
+        recordGateOutTime: true,
+        captureEwayBill: true
+      },
+      customFields: []
     };
 
     setRouteStops(prev => {
       const copy = [...prev];
       if (insertAtIndex !== undefined && insertAtIndex >= 0 && insertAtIndex < copy.length - 1) {
-        copy[insertAtIndex] = {
-          ...copy[insertAtIndex],
-          transportModeToNext: chosenMode
-        };
+        if (incomingMode) {
+          copy[insertAtIndex] = {
+            ...copy[insertAtIndex],
+            transportModeToNext: incomingMode
+          };
+        }
         copy.splice(insertAtIndex + 1, 0, newStop);
       } else {
         const lastIdx = Math.max(0, copy.length - 2);
-        if (copy[lastIdx]) {
+        if (copy[lastIdx] && incomingMode) {
           copy[lastIdx] = {
             ...copy[lastIdx],
-            transportModeToNext: chosenMode
+            transportModeToNext: incomingMode
           };
         }
         copy.splice(Math.max(1, copy.length - 1), 0, newStop);
@@ -448,7 +627,7 @@ export default function OperationsCorridorsPage() {
     });
 
     setSelectedStopId(newId);
-    showToast(`New stockyard added via ${chosenMode}!`);
+    showToast(incomingMode ? `Stockyard inserted via ${incomingMode}!` : 'Stockyard inserted! Please select transport mode.');
   };
 
   // Remove intermediate stop
@@ -492,7 +671,7 @@ export default function OperationsCorridorsPage() {
 
   const handleApplyBulkSupervisor = () => {
     if (!bulkSupervisorName) {
-      alert('Please select a supervisor.');
+      alert('Please select a site engineer.');
       return;
     }
     setRouteStops(prev => prev.map(s => {
@@ -526,6 +705,11 @@ export default function OperationsCorridorsPage() {
       }
       if (!routeStops[routeStops.length - 1]?.name) {
         alert('Please specify an Ending Location.');
+        return;
+      }
+      const unselectedMiddleStop = routeStops.slice(1, -1).find(s => !s.stockyardId && !s.name);
+      if (unselectedMiddleStop) {
+        alert(`Please select a stock yard for Location ${unselectedMiddleStop.sequenceLetter}.`);
         return;
       }
     }
@@ -877,39 +1061,17 @@ export default function OperationsCorridorsPage() {
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
-              {/* Division Dropdown */}
-              <div>
-                <label className="font-bold text-slate-700 mb-1 block text-[11px]">
-                  Operational Division
-                </label>
-                <select
-                  value={selectedDivisionId}
-                  onChange={e => handleDivisionChange(e.target.value)}
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#00705a] font-semibold text-slate-900 text-xs"
-                >
-                  <option value="ALL">All Operational Divisions</option>
-                  {divisionsList.map(d => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} {d.state ? `(${d.state})` : ''}
-                    </option>
-                  ))}
-                </select>
-                <span className="text-[9px] text-slate-400 mt-0.5 block">
-                  Filters available projects & worksites.
-                </span>
-              </div>
-
               {/* Project Dropdown */}
               <div>
                 <label className="font-bold text-slate-700 mb-1 block text-[11px]">
-                  Project Reference <span className="text-emerald-600">*</span>
+                  Select Project <span className="text-emerald-600">*</span>
                 </label>
                 <select
                   value={selectedProjectId}
                   onChange={e => handleProjectSelect(e.target.value)}
                   className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#00705a] font-semibold text-slate-900 text-xs"
                 >
-                  {filteredProjectsList.map(p => {
+                  {projectsList.map(p => {
                     const pVal = p.project_id || p.id.toString();
                     const alreadyExists = corridors.some(
                       c => String(c.projectId) === String(pVal) ||
@@ -921,33 +1083,33 @@ export default function OperationsCorridorsPage() {
                       </option>
                     );
                   })}
-                  {filteredProjectsList.length === 0 && (
-                    <option value="">No projects found for selected division</option>
+                  {projectsList.length === 0 && (
+                    <option value="">No projects available</option>
                   )}
                 </select>
                 <span className="text-[9px] text-slate-400 mt-0.5 block">
-                  Locked to: <strong className="text-slate-700">{selectedProjectName || 'Project Name'}</strong>
+                  Anchors starting and ending worksite coordinates.
                 </span>
               </div>
 
-              {/* Corridor Blueprint Code */}
+              {/* Corridor Blueprint Code (Auto-generated & Locked) */}
               <div>
                 <label className="font-bold text-slate-700 mb-1 block text-[11px]">Corridor Blueprint Code</label>
-                <input
-                  type="text"
-                  placeholder="e.g., CORR-BIZA-0001-280"
-                  value={corridorCode}
-                  onChange={e => setCorridorCode(e.target.value)}
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#00705a] font-mono text-[#00705a] font-bold text-xs"
-                />
+                <div className="flex items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-lg">
+                  <div className="flex items-center gap-1.5 font-mono text-[#0284c7] font-bold text-xs">
+                    <Lock size={12} className="text-[#0284c7]" />
+                    <span>{corridorCode || 'CORR-AUTO-GEN'}</span>
+                  </div>
+                  <span className="text-[9px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
+                    Auto-generated
+                  </span>
+                </div>
                 <span className="text-[9px] text-slate-400 mt-0.5 block">
-                  Unique operations blueprint identifier.
+                  Locked operations blueprint identifier.
                 </span>
               </div>
-            </div>
 
-            {/* Project Leadership & Supervisory Team */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2.5 border-t border-slate-100">
+              {/* Project Head / Operations Lead */}
               <div>
                 <label className="font-bold text-slate-700 mb-1 block text-[11px]">Project Head / Operations Lead</label>
                 <select
@@ -962,22 +1124,9 @@ export default function OperationsCorridorsPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 mb-1 block text-[11px]">Site In-Charge / Manager</label>
-                <select
-                  value={siteManager}
-                  onChange={e => setSiteManager(e.target.value)}
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#00705a] font-medium text-slate-900 text-xs"
-                >
-                  <option value="">-- Select Site Manager --</option>
-                  {teamList.map((m: any) => (
-                    <option key={m.id} value={m.name}>
-                      {m.name} ({m.designation || 'Manager'} · {m.mobile || ''})
-                    </option>
-                  ))}
-                </select>
+                <span className="text-[9px] text-slate-400 mt-0.5 block">
+                  Oversees entire corridor execution and compliance.
+                </span>
               </div>
             </div>
           </div>
@@ -1001,15 +1150,15 @@ export default function OperationsCorridorsPage() {
                   Step 2 of 2
                 </span>
 
-                {/* Supervisor Bulk Action */}
+                {/* Site Engineer Bulk Action */}
                 <button
                   type="button"
                   onClick={() => handleOpenSupervisorModal()}
                   className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-[#00705a] border border-emerald-200 rounded-lg text-xs font-bold transition-all cursor-pointer"
-                  title="Assign supervisor to all or multiple stops"
+                  title="Assign Site Engineer to all or multiple stops"
                 >
                   <UserPlus size={12} />
-                  <span>Assign Supervisor</span>
+                  <span>Assign Site Engineer</span>
                 </button>
 
                 {/* Add Intermediate Stop Action */}
@@ -1061,557 +1210,1326 @@ export default function OperationsCorridorsPage() {
             </div>
 
             {/* ROUTE VISUAL FLOWCHART DIAGRAM BANNER (CLEAN NEUTRAL ONE-LINE VIEW) */}
-            <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+            <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 relative">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                   <Activity size={12} className="text-[#00705a]" />
                   <span>Route Flowchart ({routeStops.length} Locations · {corridorLegsSummary.length} Travel Legs)</span>
                 </span>
-                <span className="text-[9px] text-slate-400 font-medium hidden sm:inline">Click node to highlight · Toggle Road/Rail on connectors</span>
+                
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] text-slate-400 font-medium hidden sm:inline">Click node to highlight · Toggle Road/Rail on connectors</span>
+                  {/* Left & Right Scroll Navigation Buttons */}
+                  <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200 shadow-2xs">
+                    <button
+                      type="button"
+                      onClick={() => scrollContainer(flowchartScrollRef, 'left')}
+                      className="p-1 hover:bg-slate-100 rounded text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                      title="Scroll Left"
+                    >
+                      <ChevronLeft size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollContainer(flowchartScrollRef, 'right')}
+                      className="p-1 hover:bg-slate-100 rounded text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                      title="Scroll Right"
+                    >
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* One-Line Flow Layout */}
-              <div className="w-full overflow-x-auto pb-1">
-                <div className="flex items-center gap-2 min-w-max py-0.5">
-                  {routeStops.map((stop, index) => {
-                    const isFirst = index === 0;
-                    const isLast = index === routeStops.length - 1;
-                    const isSelected = stop.id === selectedStopId;
+              <div ref={flowchartScrollRef} className="w-full overflow-x-auto pb-1 scrollbar-none scroll-smooth">
+                <div className="flex items-center gap-3 min-w-max py-1 px-0.5">
+                    {routeStops.map((stop, index) => {
+                      const isFirst = index === 0;
+                      const isLast = index === routeStops.length - 1;
+                      const isSelected = stop.id === selectedStopId;
 
-                    return (
-                      <React.Fragment key={stop.id}>
-                        {/* Compact Node Chip (Fixed Width - Never Stretches) */}
-                        <div
-                          onClick={() => setSelectedStopId(stop.id)}
-                          className={`w-[130px] shrink-0 p-1.5 rounded-lg border transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-white border-[#00705a] ring-2 ring-[#00705a]/20 shadow-xs'
-                              : 'bg-white hover:border-slate-300 border-slate-200'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1 mb-0.5">
-                            <span className="w-4 h-4 rounded-full bg-slate-900 text-white font-black text-[8px] flex items-center justify-center font-mono shrink-0">
-                              {stop.sequenceLetter}
-                            </span>
-                            <span className="text-[8px] font-extrabold uppercase px-1 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 truncate">
-                              {isFirst ? 'Origin' : isLast ? 'Destination' : 'Stockyard'}
-                            </span>
-                          </div>
-
-                          <div className="font-bold text-[10px] text-slate-900 truncate" title={stop.name}>
-                            {stop.name}
-                          </div>
-
-                          <div className="text-[8px] text-slate-500 truncate mt-0.5 flex items-center justify-between">
-                            <span>{isFirst ? 'Worksite' : isLast ? 'Worksite' : 'Hub'}</span>
-                            {stop.supervisor && (
-                              <span className="text-slate-800 font-semibold truncate ml-1">{stop.supervisor}</span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Inline Connector between Nodes */}
-                        {!isLast && (
-                          <div className="flex flex-col items-center justify-center shrink-0 px-1 relative">
-                            {/* Transit Mode on Route */}
-                            <span className="text-[8px] font-bold text-slate-600 flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-slate-100 border border-slate-200">
-                              {(stop.transportModeToNext || 'Road') === 'Rail' ? <Train size={8} className="text-slate-700" /> : <Truck size={8} className="text-emerald-700" />}
-                              <span>{stop.transportModeToNext || 'Road'}</span>
-                            </span>
-
-                            <div className="flex items-center my-0.5">
-                              <div className={`h-0.5 w-3.5 ${(stop.transportModeToNext || 'Road') === 'Rail' ? 'border-t-2 border-dashed border-slate-400' : 'bg-emerald-600'}`} />
-                              <ArrowRight size={10} className={(stop.transportModeToNext || 'Road') === 'Rail' ? 'text-slate-700' : 'text-emerald-700'} />
+                      return (
+                        <React.Fragment key={stop.id}>
+                          {/* Compact Node Chip (Comfortable Width - Never Stretches) */}
+                          <div
+                            onClick={() => setSelectedStopId(stop.id)}
+                            className={`w-[165px] shrink-0 p-2.5 rounded-xl border transition-all cursor-pointer ${isSelected
+                                ? 'bg-white border-[#00705a] ring-2 ring-[#00705a]/20 shadow-xs'
+                                : 'bg-white hover:border-slate-300 border-slate-200'
+                              }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 mb-1">
+                              <span className="w-4 h-4 rounded-full bg-slate-900 text-white font-black text-[9px] flex items-center justify-center font-mono shrink-0">
+                                {stop.sequenceLetter}
+                              </span>
+                              <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 truncate">
+                                {isFirst ? 'Origin' : isLast ? 'Destination' : 'Stockyard'}
+                              </span>
                             </div>
 
-                            {/* Mode of Transport Selection Prompted ONLY After Clicking Insert */}
-                            {insertingModeAtIndex === index ? (
-                              <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-300 shadow-md animate-in fade-in">
-                                <span className="text-[8px] font-bold text-slate-500">Mode:</span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleAddStop(index, 'Road');
-                                    setInsertingModeAtIndex(null);
-                                  }}
-                                  className="flex items-center gap-0.5 px-1.5 py-0.5 bg-[#00705a] hover:bg-[#005a48] text-white rounded text-[8px] font-bold cursor-pointer transition-colors"
-                                >
-                                  <Truck size={8} />
-                                  <span>Road</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleAddStop(index, 'Rail');
-                                    setInsertingModeAtIndex(null);
-                                  }}
-                                  className="flex items-center gap-0.5 px-1.5 py-0.5 bg-slate-800 hover:bg-slate-900 text-white rounded text-[8px] font-bold cursor-pointer transition-colors"
-                                >
-                                  <Train size={8} />
-                                  <span>Rail</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setInsertingModeAtIndex(null)}
-                                  className="text-slate-400 hover:text-slate-600 text-[9px] px-0.5 cursor-pointer"
-                                  title="Cancel"
-                                >
-                                  ✕
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setInsertingModeAtIndex(index)}
-                                className="text-[7px] font-bold text-slate-500 hover:text-[#00705a] hover:bg-white px-1 py-0.2 rounded border border-slate-200 hover:border-slate-300 cursor-pointer transition-all"
-                                title="Insert Stockyard: Select Road or Rail"
-                              >
-                                + Insert
-                              </button>
-                            )}
+                            <div className={`font-bold text-[11px] truncate ${!stop.name ? 'text-amber-600 italic' : 'text-slate-900'}`} title={stop.name || 'Select a stock yard'}>
+                              {stop.name || 'Select stock yard...'}
+                            </div>
+
+                            <div className="text-[9px] text-slate-500 truncate mt-1 flex items-center justify-between border-t border-slate-100 pt-1">
+                              <span>{isFirst ? 'Worksite' : isLast ? 'Worksite' : 'Hub'}</span>
+                              {stop.supervisor ? (
+                                <span className="text-slate-800 font-semibold truncate ml-1">{stop.supervisor}</span>
+                              ) : (
+                                <span className="text-slate-400 italic">No engineer</span>
+                              )}
+                            </div>
                           </div>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
+
+                          {/* Inline Connector between Nodes */}
+                          {!isLast && (
+                            <div className="flex flex-col items-center justify-center shrink-0 px-1 relative group">
+                              {/* Transit Mode on Route - SELECT MODE or 1-CLICK TOGGLE */}
+                              {!stop.transportModeToNext ? (
+                                <div className="flex items-center gap-1 bg-white px-2 py-0.5 rounded-full border border-amber-300 shadow-2xs animate-pulse">
+                                  <span className="text-[7.5px] font-black uppercase text-amber-800">Select:</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateStop(stop.id, { transportModeToNext: 'Road' })}
+                                    className="px-1.5 py-0.2 bg-emerald-50 hover:bg-emerald-600 hover:text-white text-[#00705a] border border-emerald-300 rounded-full text-[8px] font-bold cursor-pointer transition-all flex items-center gap-0.5"
+                                  >
+                                    <Truck size={8} />
+                                    <span>Road</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateStop(stop.id, { transportModeToNext: 'Rail' })}
+                                    className="px-1.5 py-0.2 bg-amber-50 hover:bg-amber-600 hover:text-white text-amber-800 border border-amber-300 rounded-full text-[8px] font-bold cursor-pointer transition-all flex items-center gap-0.5"
+                                  >
+                                    <Train size={8} />
+                                    <span>Rail</span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleMode(stop.id)}
+                                  className={`text-[8.5px] font-extrabold flex items-center gap-1 px-2 py-0.5 rounded-full border transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95 ${
+                                    stop.transportModeToNext === 'Rail'
+                                      ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                                      : 'bg-emerald-50 hover:bg-emerald-100 text-[#00705a] border-emerald-300'
+                                  }`}
+                                  title={`Leg ${index + 1}: Currently ${stop.transportModeToNext}. Click to toggle to ${stop.transportModeToNext === 'Rail' ? 'Road' : 'Rail'}`}
+                                >
+                                  {stop.transportModeToNext === 'Rail' ? (
+                                    <Train size={9} className="text-amber-700" />
+                                  ) : (
+                                    <Truck size={9} className="text-emerald-700" />
+                                  )}
+                                  <span>{stop.transportModeToNext}</span>
+                                  <ArrowRightLeft size={7} className="text-slate-400 opacity-80" />
+                                </button>
+                              )}
+
+                              <div className="flex items-center my-0.5">
+                                <div className={`h-0.5 w-4 ${
+                                  !stop.transportModeToNext
+                                    ? 'border-t-2 border-dashed border-slate-300'
+                                    : stop.transportModeToNext === 'Rail'
+                                      ? 'border-t-2 border-dashed border-amber-500'
+                                      : 'bg-emerald-600'
+                                }`} />
+                                <ArrowRight size={10} className={
+                                  !stop.transportModeToNext
+                                    ? 'text-slate-400'
+                                    : stop.transportModeToNext === 'Rail'
+                                      ? 'text-amber-600'
+                                      : 'text-emerald-700'
+                                } />
+                              </div>
+
+                              {/* Mode of Transport Selection Prompted ONLY After Clicking Insert */}
+                              {insertingModeAtIndex === index ? (
+                                <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-300 shadow-md animate-in fade-in">
+                                  <span className="text-[8px] font-bold text-slate-500">Insert:</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleAddStop(index, 'Road');
+                                      setInsertingModeAtIndex(null);
+                                    }}
+                                    className="flex items-center gap-0.5 px-1.5 py-0.5 bg-[#00705a] hover:bg-[#005a48] text-white rounded text-[8px] font-bold cursor-pointer transition-colors"
+                                    title="Incoming Leg: Road"
+                                  >
+                                    <Truck size={8} />
+                                    <span>Road</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleAddStop(index, 'Rail');
+                                      setInsertingModeAtIndex(null);
+                                    }}
+                                    className="flex items-center gap-0.5 px-1.5 py-0.5 bg-amber-700 hover:bg-amber-800 text-white rounded text-[8px] font-bold cursor-pointer transition-colors"
+                                    title="Incoming Leg: Rail"
+                                  >
+                                    <Train size={8} />
+                                    <span>Rail</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setInsertingModeAtIndex(null)}
+                                    className="text-slate-400 hover:text-slate-600 text-[9px] px-0.5 cursor-pointer"
+                                    title="Cancel"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setInsertingModeAtIndex(index)}
+                                  className="text-[7.5px] font-bold text-slate-500 hover:text-[#00705a] hover:bg-white px-1.5 py-0.2 rounded border border-slate-200 hover:border-slate-300 cursor-pointer transition-all"
+                                  title="Insert Stockyard between these locations"
+                                >
+                                  + Insert
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* CLEAN SEQUENTIAL ROUTE CONFIGURATION - SIDE BY SIDE */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                    Station Configuration ({routeStops.length} Locations Side-by-Side)
+                  </span>
+
+                  {/* Add Stockyard: Mode Selection Revealed After Clicking Add */}
+                {/* Add Stockyard & Left/Right Scroll Controls */}
+                <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200 shadow-2xs mr-1">
+                    <button
+                      type="button"
+                      onClick={() => scrollContainer(stationsScrollRef, 'left')}
+                      className="p-1 hover:bg-slate-100 rounded text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                      title="Scroll Left"
+                    >
+                      <ChevronLeft size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollContainer(stationsScrollRef, 'right')}
+                      className="p-1 hover:bg-slate-100 rounded text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                      title="Scroll Right"
+                    >
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+
+                  {insertingModeAtIndex === 'SIDE_BY_SIDE' ? (
+                    <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-300 shadow-sm animate-in fade-in">
+                      <span className="text-[9px] font-bold text-slate-600">Add via:</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleAddStop(undefined, 'Road');
+                          setInsertingModeAtIndex(null);
+                        }}
+                        className="flex items-center gap-1 px-2 py-0.5 bg-[#00705a] hover:bg-[#005a48] text-white rounded text-[10px] font-bold cursor-pointer"
+                      >
+                        <Truck size={10} />
+                        <span>Road</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleAddStop(undefined, 'Rail');
+                          setInsertingModeAtIndex(null);
+                        }}
+                        className="flex items-center gap-1 px-2 py-0.5 bg-slate-800 hover:bg-slate-900 text-white rounded text-[10px] font-bold cursor-pointer"
+                      >
+                        <Train size={10} />
+                        <span>Rail</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInsertingModeAtIndex(null)}
+                        className="text-slate-400 hover:text-slate-600 text-[10px] px-1 cursor-pointer"
+                        title="Cancel"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setInsertingModeAtIndex('SIDE_BY_SIDE')}
+                      className="flex items-center gap-1 px-2.5 py-1 bg-[#00705a] hover:bg-[#005a48] text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
+                    >
+                      <Plus size={12} />
+                      <span>+ Add Stockyard</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Side by Side Horizontal Scrollable Row for Locations */}
+              <div ref={stationsScrollRef} className="w-full overflow-x-auto pb-2 pt-1 scrollbar-none scroll-smooth">
+                <div className="flex items-stretch gap-3.5 min-w-max px-0.5">
+                      {routeStops.map((stop, sIdx) => {
+                        const isFirst = sIdx === 0;
+                        const isLast = sIdx === routeStops.length - 1;
+                        const isMiddle = !isFirst && !isLast;
+
+                        return (
+                          <div
+                            key={stop.id}
+                            className="w-[320px] shrink-0 bg-white rounded-xl border border-slate-200 shadow-2xs p-3 space-y-2.5 flex flex-col justify-between hover:border-slate-300 transition-all"
+                          >
+                            {/* Card Header */}
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-1 border-b border-slate-100 pb-1.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="w-5 h-5 rounded-full bg-slate-900 text-white font-black text-[9px] flex items-center justify-center font-mono shrink-0">
+                                    {stop.sequenceLetter}
+                                  </span>
+                                  <span className="text-xs font-black text-slate-900">
+                                    Stop {stop.sequenceLetter}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-1">
+                                  <span className="text-[8px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                                    {isFirst ? 'Origin (Default)' : isLast ? 'Destination (Default)' : 'Stockyard (Unload & Load)'}
+                                  </span>
+
+                                  {isMiddle && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveStop(stop.id)}
+                                      className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors cursor-pointer"
+                                      title="Remove this Intermediate Stockyard"
+                                    >
+                                      <Trash2 size={12} />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Location Details / Dropdown */}
+                              {isMiddle ? (
+                                <div className="space-y-2 pt-1">
+                                  <div>
+                                    <label className="text-[10px] font-bold text-slate-700 block mb-1">
+                                      Select Stockyard Hub: <span className="text-emerald-600">*</span>
+                                    </label>
+                                    <select
+                                      value={stop.stockyardId?.toString() || ''}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        const y = stockyardsList.find(item => item.id.toString() === val || item.yardName === val);
+                                        if (y) {
+                                          fetchStockPointsForYard(y.id);
+                                          handleUpdateStop(stop.id, {
+                                            name: y.yardName,
+                                            locationType: 'STOCKYARD',
+                                            stockyardId: y.id,
+                                            stockyardCode: y.yardCode || `YRD-${y.id}`,
+                                            stockyardLocation: y.location,
+                                            stockPointId: undefined,
+                                            stockPointCode: undefined,
+                                            stockPointName: undefined
+                                          });
+                                        } else {
+                                          handleUpdateStop(stop.id, {
+                                            name: '',
+                                            stockyardId: undefined,
+                                            stockyardCode: undefined,
+                                            stockyardLocation: undefined,
+                                            stockPointId: undefined,
+                                            stockPointCode: undefined,
+                                            stockPointName: undefined
+                                          });
+                                        }
+                                      }}
+                                      className="w-full py-1.5 px-2 bg-slate-50 border border-slate-200 rounded-md text-slate-900 font-semibold text-xs focus:ring-1 focus:ring-[#00705a] focus:bg-white"
+                                    >
+                                      <option value="">Select a stock yard</option>
+                                      {stockyardsList.map(y => (
+                                        <option key={`yard-${y.id}`} value={y.id.toString()}>
+                                          {y.yardName} ({y.yardCode || `YRD-${y.id}`})
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  {/* Optional Stockpoint Sub-Selection */}
+                                  {stop.stockyardId && (
+                                    <div className="space-y-1 pt-1.5 border-t border-slate-100">
+                                      <div className="flex items-center justify-between">
+                                        <label className="text-[10px] font-bold text-slate-700 block">
+                                          Select Stockpoint / Siding Bay: <span className="text-slate-400 font-normal">(Optional)</span>
+                                        </label>
+                                        {stop.stockPointId && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleUpdateStop(stop.id, {
+                                              stockPointId: undefined,
+                                              stockPointCode: undefined,
+                                              stockPointName: undefined
+                                            })}
+                                            className="text-[9px] font-semibold text-slate-400 hover:text-slate-600 cursor-pointer"
+                                          >
+                                            Clear
+                                          </button>
+                                        )}
+                                      </div>
+                                      <select
+                                        value={stop.stockPointId?.toString() || ''}
+                                        onFocus={() => {
+                                          if (stop.stockyardId) fetchStockPointsForYard(stop.stockyardId);
+                                        }}
+                                        onChange={(e) => {
+                                          const spId = e.target.value;
+                                          const availableSps = yardStockPoints[String(stop.stockyardId)] || [];
+                                          const foundSp = availableSps.find((sp: any) => sp.id?.toString() === spId);
+                                          if (foundSp) {
+                                            handleUpdateStop(stop.id, {
+                                              stockPointId: foundSp.id,
+                                              stockPointCode: foundSp.stockPointCode || foundSp.rackCode,
+                                              stockPointName: foundSp.stockPointName || foundSp.rackName
+                                            });
+                                          } else {
+                                            handleUpdateStop(stop.id, {
+                                              stockPointId: undefined,
+                                              stockPointCode: undefined,
+                                              stockPointName: undefined
+                                            });
+                                          }
+                                        }}
+                                        className="w-full py-1.5 px-2 bg-slate-50 border border-slate-200 rounded-md text-slate-900 font-semibold text-xs focus:ring-1 focus:ring-[#00705a] focus:bg-white"
+                                      >
+                                        <option value="">-- All / General Yard Area (Optional) --</option>
+                                        {(yardStockPoints[String(stop.stockyardId)] || []).map((sp: any) => (
+                                          <option key={`sp-${sp.id}`} value={sp.id?.toString()}>
+                                            [{sp.stockPointCode || sp.rackCode || `SP-${sp.id}`}] {sp.stockPointName || sp.rackName} {sp.locationType ? `(${sp.locationType})` : ''}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="space-y-0.5 pt-1">
+                                  <div className="text-[10px] font-bold text-slate-500">
+                                    {isFirst ? 'Project Starting Site:' : 'Project Ending Site:'}
+                                  </div>
+                                  <div className="text-xs font-bold text-slate-900 truncate" title={stop.name}>
+                                    {stop.name}
+                                  </div>
+                                  <div className="text-[9px] text-slate-400">
+                                    Anchored to selected project
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Site Engineer Selection */}
+                            <div className="pt-2 border-t border-slate-100 space-y-1">
+                              <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                                <span className="flex items-center gap-1">
+                                  <UserCheck size={12} className="text-[#00705a]" />
+                                  <span>Site Engineer:</span>
+                                </span>
+                                {stop.supervisor && routeStops.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApplyBulkSupervisor(stop.supervisor, stop.supervisorPhone)}
+                                    className="text-[9px] font-bold text-[#00705a] hover:underline cursor-pointer"
+                                  >
+                                    Apply to All
+                                  </button>
+                                )}
+                              </div>
+                              <select
+                                value={stop.supervisor || ''}
+                                onChange={(e) => {
+                                  const m = teamList.find(t => t.name === e.target.value);
+                                  handleUpdateStop(stop.id, {
+                                    supervisor: e.target.value,
+                                    supervisorPhone: m?.mobile || m?.phone || ''
+                                  });
+                                }}
+                                className="w-full py-1 px-2 bg-slate-50 border border-slate-200 rounded-md text-slate-900 font-medium text-xs focus:ring-1 focus:ring-[#00705a]"
+                              >
+                                <option value="">-- Choose Site Engineer --</option>
+                                {teamList.map((m: any) => (
+                                  <option key={m.id} value={m.name}>
+                                    {m.name} ({m.designation || 'Site Engineer'})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {/* MANDATORY CAPTURE FIELDS (CHECKBOX SPECIFICATION FOR SITE SUPERVISOR) */}
+                            {(() => {
+                              const incomingMode = sIdx > 0 ? routeStops[sIdx - 1]?.transportModeToNext : undefined;
+                              const outgoingMode = stop.transportModeToNext;
+                              const activeTab = isMiddle ? (stockyardOpTabs[stop.id] || 'UNLOAD') : (isFirst ? 'LOAD' : 'UNLOAD');
+                              const isUnloadingOp = isMiddle ? (activeTab === 'UNLOAD') : !isFirst;
+                              const currentMode = isUnloadingOp ? incomingMode : outgoingMode;
+                              const activeProtocol: StationCaptureProtocol = (isUnloadingOp ? (stop.unloadingProtocol || stop.captureProtocol) : stop.captureProtocol) || {};
+
+                              return (
+                                <div className="pt-2.5 border-t border-slate-100 space-y-2">
+                                  {/* Section Header */}
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5">
+                                      <CheckSquare size={13} className="text-[#0284C7]" />
+                                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-800">
+                                        Fields to Capture:
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Stockyard Inward / Outward Tab Switcher or Fixed Operation Banner */}
+                                  {isMiddle ? (
+                                    <div className="flex rounded-md p-0.5 bg-slate-100 border border-slate-200 text-[10px] font-bold">
+                                      <button
+                                        type="button"
+                                        onClick={() => setStockyardOpTabs(prev => ({ ...prev, [stop.id]: 'UNLOAD' }))}
+                                        className={`flex-1 py-1 px-1.5 rounded transition-all text-center flex items-center justify-center gap-1 cursor-pointer ${
+                                          activeTab === 'UNLOAD'
+                                            ? 'bg-white text-slate-900 shadow-2xs font-extrabold border border-slate-200/80'
+                                            : 'text-slate-500 hover:text-slate-800'
+                                        }`}
+                                      >
+                                        <span>📥 Inward Unload</span>
+                                        <span className={`text-[8.5px] px-1 py-0.2 rounded font-black uppercase ${
+                                          incomingMode === 'Rail'
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : incomingMode === 'Road'
+                                              ? 'bg-emerald-100 text-emerald-800'
+                                              : 'bg-slate-200 text-slate-600'
+                                        }`}>
+                                          {incomingMode || 'Select Mode'}
+                                        </span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setStockyardOpTabs(prev => ({ ...prev, [stop.id]: 'LOAD' }))}
+                                        className={`flex-1 py-1 px-1.5 rounded transition-all text-center flex items-center justify-center gap-1 cursor-pointer ${
+                                          activeTab === 'LOAD'
+                                            ? 'bg-white text-slate-900 shadow-2xs font-extrabold border border-slate-200/80'
+                                            : 'text-slate-500 hover:text-slate-800'
+                                        }`}
+                                      >
+                                        <span>📤 Outward Load</span>
+                                        <span className={`text-[8.5px] px-1 py-0.2 rounded font-black uppercase ${
+                                          outgoingMode === 'Rail'
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : outgoingMode === 'Road'
+                                              ? 'bg-emerald-100 text-emerald-800'
+                                              : 'bg-slate-200 text-slate-600'
+                                        }`}>
+                                          {outgoingMode || 'Select Mode'}
+                                        </span>
+                                      </button>
+                                    </div>
+                                  ) : isFirst ? (
+                                    <div className={`flex items-center justify-between text-[9px] font-bold px-2 py-1 rounded border ${
+                                      outgoingMode === 'Road'
+                                        ? 'bg-emerald-50 border-emerald-200/70 text-emerald-800'
+                                        : outgoingMode === 'Rail'
+                                          ? 'bg-amber-50 border-amber-200/70 text-amber-800'
+                                          : 'bg-slate-100 border-slate-200 text-slate-700'
+                                    }`}>
+                                      <span>📤 Outward Loading</span>
+                                      <span className="uppercase font-black tracking-wide">
+                                        {outgoingMode ? `${outgoingMode} Mode` : 'Mode Not Selected'}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <div className={`flex items-center justify-between text-[9px] font-bold px-2 py-1 rounded border ${
+                                      incomingMode === 'Road'
+                                        ? 'bg-emerald-50 border-emerald-200/70 text-emerald-800'
+                                        : incomingMode === 'Rail'
+                                          ? 'bg-amber-50 border-amber-200/70 text-amber-800'
+                                          : 'bg-slate-100 border-slate-200 text-slate-700'
+                                    }`}>
+                                      <span>📥 Inward Unloading</span>
+                                      <span className="uppercase font-black tracking-wide">
+                                        {incomingMode ? `${incomingMode} Mode` : 'Mode Not Selected'}
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  {/* Grouped Checkbox Sections (STRICTLY MODE FILTERED) */}
+                                  <div className="space-y-2 bg-slate-50/70 p-2.5 rounded-lg border border-slate-200/80 text-[10.5px]">
+                                    {!currentMode ? (
+                                      <div className="p-3 bg-white rounded-md border border-dashed border-amber-300 text-center space-y-1.5">
+                                        <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 flex items-center justify-center gap-1">
+                                          <AlertCircle size={12} className="text-amber-600" />
+                                          <span>Select Mode of Transport</span>
+                                        </div>
+                                        <p className="text-[9.5px] text-slate-500">
+                                          Please select Road or Rail on the Route Flowchart connector above:
+                                        </p>
+                                        <div className="flex items-center justify-center gap-2 pt-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const targetStopId = isUnloadingOp ? routeStops[sIdx - 1]?.id : stop.id;
+                                              if (targetStopId) handleUpdateStop(targetStopId, { transportModeToNext: 'Road' });
+                                            }}
+                                            className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-600 hover:text-white text-[#00705a] border border-emerald-300 rounded text-[10px] font-bold cursor-pointer transition-colors flex items-center gap-1"
+                                          >
+                                            <Truck size={10} />
+                                            <span>Select Road</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const targetStopId = isUnloadingOp ? routeStops[sIdx - 1]?.id : stop.id;
+                                              if (targetStopId) handleUpdateStop(targetStopId, { transportModeToNext: 'Rail' });
+                                            }}
+                                            className="px-2.5 py-1 bg-amber-50 hover:bg-amber-700 hover:text-white text-amber-900 border border-amber-300 rounded text-[10px] font-bold cursor-pointer transition-colors flex items-center gap-1"
+                                          >
+                                            <Train size={10} />
+                                            <span>Select Rail</span>
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <>
+                                        {/* ROAD MODE SPECIFIC FIELDS */}
+                                        {currentMode === 'Road' && (
+                                          <>
+                                            {/* 1. Vehicle & Driver */}
+                                            <div className="space-y-1">
+                                              <div className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-1">
+                                                <Truck size={10} />
+                                                <span>Vehicle & Driver</span>
+                                              </div>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureVehicleNo}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureVehicleNo', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span className="font-semibold text-slate-900">Vehicle Number</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureVehicleCount}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureVehicleCount', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>No. of Vehicles</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-amber-800 hover:text-amber-950 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.prohibitTemporaryVehicles}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'prohibitTemporaryVehicles', isUnloadingOp)}
+                                                  className="rounded text-amber-600 focus:ring-amber-500"
+                                                />
+                                                <span className="font-bold">Allow Temporary Vehicles</span>
+                                              </label>
+                                               <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                 <input
+                                                   type="checkbox"
+                                                   checked={!!activeProtocol.requireHeavyEquipment}
+                                                   onChange={() => handleProtocolToggle(stop.id, 'requireHeavyEquipment', isUnloadingOp)}
+                                                   className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                 />
+                                                 <span>Required Heavy Equipment (Crane / Hydra)</span>
+                                               </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureDriverDetails}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureDriverDetails', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>Driver Name & Phone</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureSpeedometer}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureSpeedometer', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>Speedometer / Odometer</span>
+                                              </label>
+                                            </div>
+
+                                            {/* 2. Weight & Dimensions */}
+                                            <div className="space-y-1 pt-1.5 border-t border-slate-200/60">
+                                              <div className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-1">
+                                                <Scale size={10} />
+                                                <span>Weight & Dimensions</span>
+                                              </div>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureWeighbridgeWeights}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureWeighbridgeWeights', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span className="font-semibold text-slate-900">Weighbridge (Gross & Tare)</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureDimensions}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureDimensions', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>Dimensions (L × W × H)</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureEwayBill}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureEwayBill', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>E-Way Bill No. & Date</span>
+                                              </label>
+                                            </div>
+
+                                            {/* 3. Timestamps */}
+                                            <div className="space-y-1 pt-1.5 border-t border-slate-200/60">
+                                              <div className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-1">
+                                                <Clock size={10} />
+                                                <span>Timestamps</span>
+                                              </div>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.recordGateInTime}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'recordGateInTime', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span className={isUnloadingOp ? 'font-bold text-emerald-800' : ''}>Gate-In Time</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.recordGateOutTime}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'recordGateOutTime', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span className={!isUnloadingOp ? 'font-bold text-emerald-800' : ''}>Gate-Out Time</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.recordTurnaroundTime}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'recordTurnaroundTime', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>Turnaround Time (TAT)</span>
+                                              </label>
+                                            </div>
+                                          </>
+                                        )}
+
+                                        {/* RAIL MODE SPECIFIC FIELDS */}
+                                        {currentMode === 'Rail' && (
+                                          <>
+                                            {/* 1. Rakes & Wagons */}
+                                            <div className="space-y-1">
+                                              <div className="text-[9px] font-black uppercase text-amber-600 flex items-center gap-1">
+                                                <Train size={10} />
+                                                <span>Rakes & Wagons</span>
+                                              </div>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureRakeDetails}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureRakeDetails', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span className="font-semibold text-slate-900">Rake Numbers & Count</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureWagonNumbers}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureWagonNumbers', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>Wagon Numbers & Count</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureRailReceipt}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureRailReceipt', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>Railway Receipt (RR) No.</span>
+                                              </label>
+                                            </div>
+
+                                            {/* 2. Siding Weighbridge */}
+                                            <div className="space-y-1 pt-1.5 border-t border-slate-200/60">
+                                              <div className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-1">
+                                                <Scale size={10} />
+                                                <span>Siding Weighbridge</span>
+                                              </div>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureWeighbridgeWeights}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureWeighbridgeWeights', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span className="font-semibold text-slate-900">Rail Weighbridge Weight</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.captureEwayBill}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'captureEwayBill', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>Waybill / RR Document</span>
+                                              </label>
+                                            </div>
+
+                                            {/* 3. Siding Timestamps */}
+                                            <div className="space-y-1 pt-1.5 border-t border-slate-200/60">
+                                              <div className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-1">
+                                                <Clock size={10} />
+                                                <span>Siding Timestamps</span>
+                                              </div>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.recordGateInTime}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'recordGateInTime', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span className={isUnloadingOp ? 'font-bold text-amber-800' : ''}>Placement Time</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.recordGateOutTime}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'recordGateOutTime', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span className={!isUnloadingOp ? 'font-bold text-amber-800' : ''}>Release Time</span>
+                                              </label>
+                                              <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={!!activeProtocol.recordTurnaroundTime}
+                                                  onChange={() => handleProtocolToggle(stop.id, 'recordTurnaroundTime', isUnloadingOp)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                                />
+                                                <span>Siding TAT / Demurrage Time</span>
+                                              </label>
+                                            </div>
+                                          </>
+                                        )}
+
+                                        {/* COMMON: Labour / Helpers */}
+                                        <div className="space-y-1 pt-1.5 border-t border-slate-200/60">
+                                          <div className="text-[9px] font-black uppercase text-slate-400 flex items-center gap-1">
+                                            <Users size={10} />
+                                            <span>Labour / Helpers</span>
+                                          </div>
+                                          <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                            <input
+                                              type="checkbox"
+                                              checked={!!activeProtocol.captureLabourCount}
+                                              onChange={() => handleProtocolToggle(stop.id, 'captureLabourCount', isUnloadingOp)}
+                                              className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                            />
+                                            <span>Labour Count</span>
+                                          </label>
+                                          <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                            <input
+                                              type="checkbox"
+                                              checked={!!activeProtocol.captureHelpersCount}
+                                              onChange={() => handleProtocolToggle(stop.id, 'captureHelpersCount', isUnloadingOp)}
+                                              className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                            />
+                                            <span>Helpers Count</span>
+                                          </label>
+                                          <label className="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900 select-none">
+                                            <input
+                                              type="checkbox"
+                                              checked={!!activeProtocol.captureHelperGangDetails}
+                                              onChange={() => handleProtocolToggle(stop.id, 'captureHelperGangDetails', isUnloadingOp)}
+                                              className="rounded text-[#00705a] focus:ring-[#00705a]"
+                                            />
+                                            <span>Labour & Helper Info</span>
+                                          </label>
+                                        </div>
+                                      </>
+                                    )}
+
+                                    {/* CUSTOM FIELDS (ALL STATIONS - NO ICON) */}
+                                    <div className="pt-2 border-t border-slate-200/70 space-y-1.5">
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-[9px] font-black uppercase text-slate-500">
+                                          Custom Fields (Optional)
+                                        </span>
+                                        <span className="text-[8.5px] text-slate-400">
+                                          {(stop.customFields || []).length} added
+                                        </span>
+                                      </div>
+
+                                      {/* Existing Custom Fields */}
+                                      {(stop.customFields || []).length > 0 && (
+                                        <div className="space-y-1 bg-white p-1.5 rounded border border-slate-200/60">
+                                          {stop.customFields!.map(cf => (
+                                            <div key={cf.id} className="flex items-center justify-between gap-1 group">
+                                              <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 hover:text-slate-900 select-none flex-1 truncate">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={cf.enabled}
+                                                  onChange={() => handleToggleCustomField(stop.id, cf.id)}
+                                                  className="rounded text-[#00705a] focus:ring-[#00705a] text-xs"
+                                                />
+                                                <span className={`text-[10px] truncate ${cf.enabled ? 'font-medium text-slate-900' : 'line-through text-slate-400'}`}>
+                                                  {cf.name}
+                                                </span>
+                                              </label>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleRemoveCustomField(stop.id, cf.id)}
+                                                className="text-slate-300 hover:text-red-500 p-0.5 rounded cursor-pointer transition-colors"
+                                                title="Delete custom field"
+                                              >
+                                                <X size={11} />
+                                              </button>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+
+                                      {/* Quick Add Custom Field Input */}
+                                      <div className="flex items-center gap-1 pt-0.5">
+                                        <input
+                                          type="text"
+                                          placeholder="e.g. Moisture %, Seal No..."
+                                          value={newCustomFieldName[stop.id] || ''}
+                                          onChange={(e) => setNewCustomFieldName(prev => ({ ...prev, [stop.id]: e.target.value }))}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              e.preventDefault();
+                                              handleAddCustomField(stop.id);
+                                            }
+                                          }}
+                                          className="flex-1 min-w-0 py-1 px-1.5 text-[10px] bg-white border border-slate-200 rounded focus:border-[#00705a] focus:ring-0 text-slate-800 placeholder-slate-400"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAddCustomField(stop.id)}
+                                          disabled={!(newCustomFieldName[stop.id] || '').trim()}
+                                          className="px-2 py-1 bg-slate-100 hover:bg-[#00705a] hover:text-white disabled:opacity-40 disabled:hover:bg-slate-100 disabled:hover:text-slate-600 text-slate-700 text-[10px] font-bold rounded cursor-pointer transition-colors flex items-center gap-0.5 shrink-0"
+                                        >
+                                          <Plus size={10} />
+                                          <span>Add</span>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* FOOTER ACTION BAR */}
+              <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => setIsPreviewModalOpen(true)}
+                  className="flex items-center gap-1.5 px-4 py-2.5 font-bold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors border border-slate-200 cursor-pointer text-xs uppercase tracking-wider"
+                >
+                  <Eye size={14} className="text-[#00705a]" />
+                  <span>Corridor Diagram Preview</span>
+                </button>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateCorridorOpen(false)}
+                    className="px-4 py-2.5 font-bold text-slate-500 hover:text-slate-800 text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePublishBlueprint(true)}
+                    disabled={submittingBlueprint}
+                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                  >
+                    Save as Draft
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePublishBlueprint(false)}
+                    disabled={submittingBlueprint}
+                    className="flex items-center gap-2 px-6 py-2.5 bg-[#00705a] hover:bg-[#005a48] text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-sm cursor-pointer"
+                  >
+                    {submittingBlueprint ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={15} />}
+                    <span>Publish Transport Route Blueprint</span>
+                  </button>
                 </div>
               </div>
             </div>
+      )}
 
-            {/* CLEAN SEQUENTIAL ROUTE CONFIGURATION - SIDE BY SIDE */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-900">
-                  Station Configuration ({routeStops.length} Locations Side-by-Side)
-                </span>
-
-                {/* Add Stockyard: Mode Selection Revealed After Clicking Add */}
-                {insertingModeAtIndex === 'SIDE_BY_SIDE' ? (
-                  <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-300 shadow-sm animate-in fade-in">
-                    <span className="text-[9px] font-bold text-slate-600">Add via:</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleAddStop(undefined, 'Road');
-                        setInsertingModeAtIndex(null);
-                      }}
-                      className="flex items-center gap-1 px-2 py-0.5 bg-[#00705a] hover:bg-[#005a48] text-white rounded text-[10px] font-bold cursor-pointer"
-                    >
-                      <Truck size={10} />
-                      <span>Road</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleAddStop(undefined, 'Rail');
-                        setInsertingModeAtIndex(null);
-                      }}
-                      className="flex items-center gap-1 px-2 py-0.5 bg-slate-800 hover:bg-slate-900 text-white rounded text-[10px] font-bold cursor-pointer"
-                    >
-                      <Train size={10} />
-                      <span>Rail</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInsertingModeAtIndex(null)}
-                      className="text-slate-400 hover:text-slate-600 text-[10px] px-1 cursor-pointer"
-                      title="Cancel"
-                    >
-                      ✕
+            {/* SITE ENGINEER BULK ASSIGNMENT MODAL */}
+            {isSupervisorModalOpen && (
+              <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+                <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4 animate-in zoom-in-95 duration-150">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      <UserCheck size={18} className="text-[#00705a]" />
+                      <h3 className="text-base font-black text-slate-900">Assign Site Engineer to Stops</h3>
+                    </div>
+                    <button onClick={() => setIsSupervisorModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer">
+                      <X size={18} />
                     </button>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setInsertingModeAtIndex('SIDE_BY_SIDE')}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-[#00705a] hover:bg-[#005a48] text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
-                  >
-                    <Plus size={12} />
-                    <span>+ Add Stockyard</span>
-                  </button>
-                )}
-              </div>
 
-              {/* Side by Side Grid / Flex Row */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-stretch">
-                {routeStops.map((stop, sIdx) => {
-                  const isFirst = sIdx === 0;
-                  const isLast = sIdx === routeStops.length - 1;
-                  const isMiddle = !isFirst && !isLast;
+                  <div className="space-y-3 text-xs">
+                    <div>
+                      <label className="font-bold text-slate-700 mb-1.5 block">
+                        Select Responsible Site Engineer
+                      </label>
+                      <select
+                        value={bulkSupervisorName}
+                        onChange={e => {
+                          const chosen = teamList.find(m => m.name === e.target.value);
+                          setBulkSupervisorName(e.target.value);
+                          setBulkSupervisorPhone(chosen?.mobile || chosen?.phone || '');
+                        }}
+                        className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold focus:outline-none focus:ring-1 focus:ring-[#00705a]"
+                      >
+                        <option value="">-- Choose Site Engineer from Team Directory --</option>
+                        {teamList.map((m: any) => (
+                          <option key={m.id} value={m.name}>
+                            {m.name} ({m.designation || 'Site Engineer'} · {m.mobile || 'No Mobile'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                  return (
-                    <div
-                      key={stop.id}
-                      className="bg-white rounded-xl border border-slate-200 shadow-2xs p-3 space-y-2.5 flex flex-col justify-between hover:border-slate-300 transition-all"
-                    >
-                      {/* Card Header */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-1 border-b border-slate-100 pb-1.5">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-5 h-5 rounded-full bg-slate-900 text-white font-black text-[9px] flex items-center justify-center font-mono shrink-0">
-                              {stop.sequenceLetter}
-                            </span>
-                            <span className="text-xs font-black text-slate-900">
-                              Stop {stop.sequenceLetter}
-                            </span>
-                          </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="font-bold text-slate-700">Apply to Stops:</label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (bulkSelectedStopIds.length === routeStops.length) {
+                              setBulkSelectedStopIds([]);
+                            } else {
+                              setBulkSelectedStopIds(routeStops.map(s => s.id));
+                            }
+                          }}
+                          className="text-[11px] font-bold text-[#00705a] hover:underline cursor-pointer"
+                        >
+                          {bulkSelectedStopIds.length === routeStops.length ? 'Deselect All' : 'Select All Stops'}
+                        </button>
+                      </div>
 
-                          <div className="flex items-center gap-1">
-                            <span className="text-[8px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                              {isFirst ? 'Origin (Default)' : isLast ? 'Destination (Default)' : 'Stockyard (Load & Unload)'}
-                            </span>
-
-                            {isMiddle && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveStop(stop.id)}
-                                className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors cursor-pointer"
-                                title="Remove this Intermediate Stockyard"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Location Details / Dropdown */}
-                        {isMiddle ? (
-                          <div className="space-y-1 pt-1">
-                            <label className="text-[10px] font-bold text-slate-700 block">
-                              Select Stockyard Hub: <span className="text-emerald-600">*</span>
-                            </label>
-                            <select
-                              value={stop.stockyardId?.toString() || stop.name}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                const y = stockyardsList.find(item => item.id.toString() === val || item.yardName === val);
-                                if (y) {
-                                  handleUpdateStop(stop.id, {
-                                    name: y.yardName,
-                                    locationType: 'STOCKYARD',
-                                    stockyardId: y.id,
-                                    stockyardCode: y.yardCode || `YRD-${y.id}`,
-                                    stockyardLocation: y.location
-                                  });
+                      <div className="space-y-1.5 max-h-48 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200">
+                        {routeStops.map(s => (
+                          <label key={s.id} className="flex items-center gap-2 p-1.5 hover:bg-white rounded-lg cursor-pointer transition-colors">
+                            <input
+                              type="checkbox"
+                              checked={bulkSelectedStopIds.includes(s.id)}
+                              onChange={e => {
+                                if (e.target.checked) {
+                                  setBulkSelectedStopIds([...bulkSelectedStopIds, s.id]);
                                 } else {
-                                  handleUpdateStop(stop.id, { name: val });
+                                  setBulkSelectedStopIds(bulkSelectedStopIds.filter(id => id !== s.id));
                                 }
                               }}
-                              className="w-full py-1.5 px-2 bg-slate-50 border border-slate-200 rounded-md text-slate-900 font-semibold text-xs focus:ring-1 focus:ring-[#00705a] focus:bg-white"
-                            >
-                              <option value="">-- Choose Stockyard --</option>
-                              {stockyardsList.map(y => (
-                                <option key={`yard-${y.id}`} value={y.id.toString()}>
-                                  {y.yardName} ({y.yardCode || `YRD-${y.id}`})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        ) : (
-                          <div className="space-y-0.5 pt-1">
-                            <div className="text-[10px] font-bold text-slate-500">
-                              {isFirst ? 'Project Starting Site:' : 'Project Ending Site:'}
-                            </div>
-                            <div className="text-xs font-bold text-slate-900 truncate" title={stop.name}>
-                              {stop.name}
-                            </div>
-                            <div className="text-[9px] text-slate-400">
-                              Anchored to selected project
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Supervisor Selection */}
-                      <div className="pt-2 border-t border-slate-100 space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
-                          <span className="flex items-center gap-1">
-                            <UserCheck size={12} className="text-[#00705a]" />
-                            <span>Supervisor:</span>
-                          </span>
-                          {stop.supervisor && routeStops.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleApplyBulkSupervisor(stop.supervisor, stop.supervisorPhone)}
-                              className="text-[9px] font-bold text-[#00705a] hover:underline cursor-pointer"
-                            >
-                              Apply to All
-                            </button>
-                          )}
-                        </div>
-                        <select
-                          value={stop.supervisor || ''}
-                          onChange={(e) => {
-                            const m = teamList.find(t => t.name === e.target.value);
-                            handleUpdateStop(stop.id, {
-                              supervisor: e.target.value,
-                              supervisorPhone: m?.mobile || m?.phone || ''
-                            });
-                          }}
-                          className="w-full py-1 px-2 bg-slate-50 border border-slate-200 rounded-md text-slate-900 font-medium text-xs focus:ring-1 focus:ring-[#00705a]"
-                        >
-                          <option value="">-- Choose Supervisor --</option>
-                          {teamList.map((m: any) => (
-                            <option key={m.id} value={m.name}>
-                              {m.name} ({m.designation || 'Supervisor'})
-                            </option>
-                          ))}
-                        </select>
+                              className="rounded text-[#00705a] focus:ring-[#00705a]"
+                            />
+                            <span className="w-5 font-black text-[#00705a] font-mono">{s.sequenceLetter}.</span>
+                            <span className="font-semibold text-slate-800 truncate">{s.name}</span>
+                          </label>
+                        ))}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* FOOTER ACTION BAR */}
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={() => setIsPreviewModalOpen(true)}
-              className="flex items-center gap-1.5 px-4 py-2.5 font-bold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors border border-slate-200 cursor-pointer text-xs uppercase tracking-wider"
-            >
-              <Eye size={14} className="text-[#00705a]" />
-              <span>Corridor Diagram Preview</span>
-            </button>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setIsCreateCorridorOpen(false)}
-                className="px-4 py-2.5 font-bold text-slate-500 hover:text-slate-800 text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePublishBlueprint(true)}
-                disabled={submittingBlueprint}
-                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer"
-              >
-                Save as Draft
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePublishBlueprint(false)}
-                disabled={submittingBlueprint}
-                className="flex items-center gap-2 px-6 py-2.5 bg-[#00705a] hover:bg-[#005a48] text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-sm cursor-pointer"
-              >
-                {submittingBlueprint ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={15} />}
-                <span>Publish Transport Route Blueprint</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* SUPERVISOR BULK ASSIGNMENT MODAL */}
-      {isSupervisorModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <UserCheck size={18} className="text-[#00705a]" />
-                <h3 className="text-base font-black text-slate-900">Assign Supervisor to Stops</h3>
-              </div>
-              <button onClick={() => setIsSupervisorModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-bold text-slate-700 mb-1.5 block">
-                  Select Responsible Supervisor
-                </label>
-                <select
-                  value={bulkSupervisorName}
-                  onChange={e => {
-                    const chosen = teamList.find(m => m.name === e.target.value);
-                    setBulkSupervisorName(e.target.value);
-                    setBulkSupervisorPhone(chosen?.mobile || chosen?.phone || '');
-                  }}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold focus:outline-none focus:ring-1 focus:ring-[#00705a]"
-                >
-                  <option value="">-- Choose Supervisor from Team Directory --</option>
-                  {teamList.map((m: any) => (
-                    <option key={m.id} value={m.name}>
-                      {m.name} ({m.designation || 'Supervisor'} · {m.mobile || 'No Mobile'})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-bold text-slate-700">Apply to Stops:</label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (bulkSelectedStopIds.length === routeStops.length) {
-                        setBulkSelectedStopIds([]);
-                      } else {
-                        setBulkSelectedStopIds(routeStops.map(s => s.id));
-                      }
-                    }}
-                    className="text-[11px] font-bold text-[#00705a] hover:underline cursor-pointer"
-                  >
-                    {bulkSelectedStopIds.length === routeStops.length ? 'Deselect All' : 'Select All Stops'}
-                  </button>
-                </div>
-
-                <div className="space-y-1.5 max-h-48 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200">
-                  {routeStops.map(s => (
-                    <label key={s.id} className="flex items-center gap-2 p-1.5 hover:bg-white rounded-lg cursor-pointer transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={bulkSelectedStopIds.includes(s.id)}
-                        onChange={e => {
-                          if (e.target.checked) {
-                            setBulkSelectedStopIds([...bulkSelectedStopIds, s.id]);
-                          } else {
-                            setBulkSelectedStopIds(bulkSelectedStopIds.filter(id => id !== s.id));
-                          }
-                        }}
-                        className="rounded text-[#00705a] focus:ring-[#00705a]"
-                      />
-                      <span className="w-5 font-black text-[#00705a] font-mono">{s.sequenceLetter}.</span>
-                      <span className="font-semibold text-slate-800 truncate">{s.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsSupervisorModalOpen(false)}
-                className="px-4 py-2 text-slate-600 hover:text-slate-900 font-bold text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleApplyBulkSupervisor}
-                className="px-4 py-2 bg-[#00705a] hover:bg-[#005a48] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
-              >
-                Apply to {bulkSelectedStopIds.length} Stops
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* PREVIEW MODAL - CLEAN DIAGRAM PREVIEW */}
-      {isPreviewModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl p-6 space-y-4 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-black text-slate-900">
-                  Transport Route Diagram: {isCreateCorridorOpen ? (selectedProjectName || 'Route Draft') : (selectedCorridor?.name || 'Corridor')}
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  {routeStops.length} Connected Locations · {corridorLegsSummary.length} Travel Legs
-                </p>
-              </div>
-              <button onClick={() => setIsPreviewModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer">
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Visual Diagram in Preview */}
-            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 overflow-x-auto">
-              <div className="flex items-center gap-2 min-w-max py-1">
-                {routeStops.map((stop, i) => (
-                  <React.Fragment key={stop.id}>
-                    <div className="p-2.5 bg-white rounded-xl border border-slate-200 shadow-xs min-w-[140px] space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="w-4 h-4 rounded-full bg-[#00705a] text-white font-black text-[9px] flex items-center justify-center font-mono">
-                          {stop.sequenceLetter}
-                        </span>
-                        <span className="text-[8px] font-bold text-slate-500 uppercase">
-                          {stop.activity === 'LOADING' ? 'Loading' : 'Unloading'}
-                        </span>
-                      </div>
-                      <div className="font-bold text-xs text-slate-900 truncate">{stop.name}</div>
-                      <div className="text-[10px] text-slate-500 truncate">{stop.locationType.replace('_', ' ')}</div>
-                      {stop.supervisor && (
-                        <div className="text-[10px] text-slate-600 truncate flex items-center gap-1 pt-1 border-t border-slate-100">
-                          <UserCheck size={11} className="text-[#00705a]" />
-                          <span>{stop.supervisor}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {i < routeStops.length - 1 && (
-                      <div className="flex flex-col items-center px-1">
-                        <span className={`px-2 py-0.5 rounded text-[8px] font-extrabold flex items-center gap-1 ${(stop.transportModeToNext || 'Road') === 'Rail'
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'bg-emerald-100 text-[#00705a]'
-                          }`}>
-                          {(stop.transportModeToNext || 'Road') === 'Rail' ? <Train size={10} /> : <Truck size={10} />}
-                          <span>{stop.transportModeToNext || 'Road'}</span>
-                        </span>
-                        <div className="flex items-center my-0.5">
-                          <div className={`h-0.5 w-4 ${(stop.transportModeToNext || 'Road') === 'Rail' ? 'border-t-2 border-dashed border-blue-400' : 'bg-emerald-500'
-                            }`} />
-                          <ArrowRight size={12} className={
-                            (stop.transportModeToNext || 'Road') === 'Rail' ? 'text-blue-600' : 'text-emerald-600'
-                          } />
-                        </div>
-                      </div>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
-
-            {/* Sequence Table */}
-            <div className="space-y-2 pt-2">
-              <div className="text-xs font-black uppercase tracking-wider text-slate-900">
-                Detailed Stop Roster
-              </div>
-              <div className="space-y-1.5">
-                {routeStops.map((stop, i) => (
-                  <div key={stop.id} className="p-2 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-[#00705a] text-white font-black text-xs flex items-center justify-center font-mono shrink-0">
-                        {stop.sequenceLetter}
-                      </span>
-                      <div>
-                        <div className="font-bold text-slate-900">{stop.name}</div>
-                        <div className="text-[10px] text-slate-500">
-                          {stop.locationType.replace('_', ' ')} · {stop.activity === 'LOADING' ? 'Loading Location' : 'Unloading Location'} {stop.supervisor ? `· Supervisor: ${stop.supervisor}` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    {i < routeStops.length - 1 && (
-                      <div className="text-[10px] font-bold text-slate-700 bg-white px-2 py-1 rounded-lg border border-slate-200 flex items-center gap-1">
-                        <span>Mode:</span>
-                        <strong className="text-[#00705a]">{stop.transportModeToNext || 'Road'}</strong>
-                      </div>
-                    )}
                   </div>
-                ))}
-              </div>
-            </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setIsPreviewModalOpen(false)}
-                className="px-5 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-black cursor-pointer"
-              >
-                Close Preview
-              </button>
-            </div>
-          </div>
-        </div>
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsSupervisorModalOpen(false)}
+                      className="px-4 py-2 text-slate-600 hover:text-slate-900 font-bold text-xs cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleApplyBulkSupervisor}
+                      className="px-4 py-2 bg-[#00705a] hover:bg-[#005a48] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+                    >
+                      Apply to {bulkSelectedStopIds.length} Stops
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* PREVIEW MODAL - PROFESSIONAL CORRIDOR DIAGRAM PREVIEW */}
+            {isPreviewModalOpen && (
+              <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+                <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-5xl p-6 space-y-5 animate-in zoom-in-95 duration-150 max-h-[92vh] overflow-y-auto">
+                  {/* Modal Header */}
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#00705a] animate-pulse" />
+                        <h3 className="text-base font-black text-slate-900">
+                          Transport Corridor Blueprint Preview
+                        </h3>
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-emerald-50 text-[#00705a] border border-emerald-200">
+                          {corridorCode || 'CORR-ACTIVE'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        <strong className="text-slate-800">{selectedProjectName || selectedCorridor?.projectName || 'Project Operations'}</strong> · {routeStops.length} Locations · {corridorLegsSummary.length} Travel Legs
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsPreviewModalOpen(false)}
+                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl cursor-pointer transition-colors"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  {/* Visual Process Flow Diagram */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                        <Activity size={13} className="text-[#00705a]" />
+                        <span>Sequential Transport & Material Handshake Flow</span>
+                      </span>
+                      <span className="text-[10px] text-slate-400">Continuous end-to-end corridor dispatch chain</span>
+                    </div>
+
+                      <div className="p-4 bg-gradient-to-br from-slate-50 to-slate-100/60 rounded-2xl border border-slate-200 overflow-x-auto shadow-inner custom-horizontal-scrollbar">
+                        <div className="flex items-center gap-3 min-w-max py-2">
+                          {routeStops.map((stop, i) => {
+                            const isFirst = i === 0;
+                            const isLast = i === routeStops.length - 1;
+                            const isMiddle = !isFirst && !isLast;
+
+                            return (
+                              <React.Fragment key={stop.id}>
+                                {/* Station Card */}
+                                <div className="w-[190px] shrink-0 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-3.5 space-y-2 hover:shadow-md transition-shadow">
+                                  {/* Station Top Badge */}
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="w-5 h-5 rounded-full bg-slate-900 text-white font-black text-[10px] flex items-center justify-center font-mono">
+                                        {stop.sequenceLetter}
+                                      </span>
+                                      <span className="text-[10px] font-extrabold text-slate-800">
+                                        {isFirst ? 'Origin Site' : isLast ? 'Destination Site' : `Stockyard ${i}`}
+                                      </span>
+                                    </div>
+                                    <span className={`text-[8px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded ${isFirst
+                                        ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                        : isLast
+                                          ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                      }`}>
+                                      {isFirst ? 'Loading' : isLast ? 'Unloading' : 'Unload & Load'}
+                                    </span>
+                                  </div>
+
+                                  {/* Station Name & Facility */}
+                                  <div>
+                                    <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                      {isFirst ? 'Starting Location' : isLast ? 'Ending Location' : 'Transshipment Hub'}
+                                    </div>
+                                    <div className="font-extrabold text-xs text-slate-900 truncate mt-0.5" title={stop.name || 'Unassigned Location'}>
+                                      {stop.name || <span className="text-amber-600 italic">Select a stock yard</span>}
+                                    </div>
+                                    {stop.stockyardCode && (
+                                      <div className="text-[9px] font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded mt-1 inline-block border border-emerald-100">
+                                        {stop.stockyardCode}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Operational Roles & Site Engineer */}
+                                  <div className="pt-2 border-t border-slate-100 space-y-1 text-[10px]">
+                                    <div className="flex items-center justify-between text-slate-500">
+                                      <span>Facility:</span>
+                                      <span className="font-semibold text-slate-700 capitalize">
+                                        {stop.locationType.toLowerCase().replace('_', ' ')}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between text-slate-500">
+                                      <span>Engineer:</span>
+                                      <span className="font-bold text-slate-800 truncate max-w-[100px]" title={stop.supervisor || 'Not assigned'}>
+                                        {stop.supervisor || <span className="text-slate-400 italic">Unassigned</span>}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Connector / Travel Leg Handshake */}
+                                {!isLast && (
+                                  <div className="flex flex-col items-center shrink-0 px-1 space-y-1">
+                                    <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                                      Leg {i + 1}
+                                    </span>
+                                    <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-2xs ${(stop.transportModeToNext || 'Road') === 'Rail'
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-[#00705a] text-white'
+                                      }`}>
+                                      {(stop.transportModeToNext || 'Road') === 'Rail' ? <Train size={11} /> : <Truck size={11} />}
+                                      <span>{stop.transportModeToNext || 'Road'}</span>
+                                    </span>
+                                    <div className="flex items-center my-0.5 w-16 justify-center">
+                                      <div className={`h-0.5 flex-1 ${(stop.transportModeToNext || 'Road') === 'Rail'
+                                          ? 'border-t-2 border-dashed border-blue-500'
+                                          : 'bg-emerald-500'
+                                        }`} />
+                                      <ArrowRight size={14} className={
+                                        (stop.transportModeToNext || 'Road') === 'Rail' ? 'text-blue-600' : 'text-emerald-600'
+                                      } />
+                                    </div>
+                                    <span className="text-[8px] font-bold text-slate-400">
+                                      {stop.sequenceLetter} ➔ {routeStops[i + 1]?.sequenceLetter}
+                                    </span>
+                                  </div>
+                                )}
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Segment Breakdown Table */}
+                    <div className="space-y-2.5 pt-1">
+                      <div className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center justify-between">
+                        <span>Travel Legs & Activity Specification</span>
+                        <span className="text-[10px] text-slate-500 font-semibold">{corridorLegsSummary.length} Segments</span>
+                      </div>
+
+                      <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-slate-100/80 text-[10px] font-black uppercase tracking-wider text-slate-600 border-b border-slate-200">
+                              <th className="py-2.5 px-3">Leg</th>
+                              <th className="py-2.5 px-3">Mode</th>
+                              <th className="py-2.5 px-3">Origin (Loading)</th>
+                              <th className="py-2.5 px-3">Destination (Unloading)</th>
+                              <th className="py-2.5 px-3">Intermediary Activity</th>
+                              <th className="py-2.5 px-3">Site Engineer</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {corridorLegsSummary.map((leg) => {
+                              const fromStop = leg.fromStop;
+                              const toStop = leg.toStop;
+                              return (
+                                <tr key={`leg-${leg.legIndex}`} className="hover:bg-slate-50/80 transition-colors">
+                                  <td className="py-2.5 px-3 font-mono font-black text-slate-900">
+                                    Leg {leg.legNumber}
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-1 ${leg.mode === 'Rail' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-[#00705a]'
+                                      }`}>
+                                      {leg.mode === 'Rail' ? <Train size={10} /> : <Truck size={10} />}
+                                      <span>{leg.mode}</span>
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                                      <span className="w-4 h-4 rounded-full bg-slate-900 text-white font-mono text-[8px] flex items-center justify-center font-bold">
+                                        {fromStop.sequenceLetter}
+                                      </span>
+                                      <span className="truncate max-w-[150px]">{fromStop.name || 'Select stock yard'}</span>
+                                    </div>
+                                    <div className="text-[9px] text-slate-500 font-semibold capitalize">
+                                      {fromStop.locationType.toLowerCase().replace('_', ' ')} · {fromStop.locationType === 'STOCKYARD' ? 'Unload & Load' : 'Loading'}
+                                      {fromStop.stockPointName ? ` • ${fromStop.stockPointName}` : ''}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                                      <span className="w-4 h-4 rounded-full bg-[#00705a] text-white font-mono text-[8px] flex items-center justify-center font-bold">
+                                        {toStop.sequenceLetter}
+                                      </span>
+                                      <span className="truncate max-w-[150px]">{toStop.name || 'Select stock yard'}</span>
+                                    </div>
+                                    <div className="text-[9px] text-slate-500 font-semibold capitalize">
+                                      {toStop.locationType.toLowerCase().replace('_', ' ')} · {toStop.locationType === 'STOCKYARD' ? 'Unload & Load' : 'Unloading'}
+                                      {toStop.stockPointName ? ` • ${toStop.stockPointName}` : ''}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-3">
+                                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${toStop.locationType === 'STOCKYARD'
+                                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                        : 'bg-slate-100 text-slate-700'
+                                      }`}>
+                                      {toStop.locationType === 'STOCKYARD' ? 'Stockyard Transfer' : 'Direct Site Delivery'}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3 font-semibold text-slate-700">
+                                    {toStop.supervisor || fromStop.supervisor || (
+                                      <span className="text-slate-400 italic">Not Assigned</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Modal Actions */}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <div className="text-[11px] text-slate-400">
+                        Ready for dispatch operations blueprint publishing.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsPreviewModalOpen(false)}
+                        className="px-5 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-black cursor-pointer transition-all"
+                      >
+                        Close Preview
+                      </button>
+                    </div>
+                  </div>
+                </div>
       )}
 
-    </div>
-  );
+              </div>
+            );
 }

@@ -248,7 +248,7 @@ export default function ProjectsScreen() {
               {/* Reduced & Compact Work Order Contract Specification Card */}
               <View style={styles.sectionContainer}>
                 <View style={styles.sectionHeader}>
-                  <Feather name="file-text" size={14} color="#00705a" style={{ marginRight: 6 }} />
+                  <Feather name="file-text" size={14} color="#0284C7" style={{ marginRight: 6 }} />
                   <Text style={styles.sectionTitle}>CONTRACT SPECIFICATIONS</Text>
                 </View>
 
@@ -338,7 +338,7 @@ export default function ProjectsScreen() {
               {(loadingPt || unloadingPt) ? (
                 <View style={styles.sectionContainer}>
                   <View style={styles.sectionHeader}>
-                    <Feather name="navigation" size={14} color="#00705a" style={{ marginRight: 6 }} />
+                    <Feather name="navigation" size={14} color="#0284C7" style={{ marginRight: 6 }} />
                     <Text style={styles.sectionTitle}>TRANSIT CORRIDOR & ROUTE</Text>
                   </View>
 
@@ -346,7 +346,7 @@ export default function ProjectsScreen() {
                     {loadingPt ? (
                       <View style={styles.routeNode}>
                         <View style={styles.routeNodeIcon}>
-                          <Feather name="circle" size={9} color="#00705a" />
+                          <Feather name="circle" size={9} color="#0284C7" />
                         </View>
                         <View style={styles.routeNodeContent}>
                           <Text style={styles.routeNodeLabel}>LOADING / ORIGIN POINT</Text>
@@ -370,7 +370,7 @@ export default function ProjectsScreen() {
                     {unloadingPt ? (
                       <View style={styles.routeNode}>
                         <View style={styles.routeNodeIcon}>
-                          <Feather name="map-pin" size={11} color="#00705a" />
+                          <Feather name="map-pin" size={11} color="#0284C7" />
                         </View>
                         <View style={styles.routeNodeContent}>
                           <Text style={styles.routeNodeLabel}>UNLOADING / DELIVERY SITE</Text>
@@ -386,7 +386,7 @@ export default function ProjectsScreen() {
               {notes ? (
                 <View style={styles.sectionContainer}>
                   <View style={styles.sectionHeader}>
-                    <Feather name="align-left" size={14} color="#00705a" style={{ marginRight: 6 }} />
+                    <Feather name="align-left" size={14} color="#0284C7" style={{ marginRight: 6 }} />
                     <Text style={styles.sectionTitle}>OPERATIONAL DIRECTIVES & SCOPE</Text>
                   </View>
 
@@ -402,7 +402,7 @@ export default function ProjectsScreen() {
           {detailTab === 'corridor' && (
             <View style={styles.sectionContainer}>
               <View style={styles.sectionHeader}>
-                <Feather name="navigation" size={14} color="#00705a" style={{ marginRight: 6 }} />
+                <Feather name="navigation" size={14} color="#0284C7" style={{ marginRight: 6 }} />
                 <Text style={styles.sectionTitle}>TRANSIT CORRIDOR DETAILS</Text>
               </View>
 
@@ -423,7 +423,7 @@ export default function ProjectsScreen() {
                   <View style={styles.corridorPathBox}>
                     {loadingPt ? (
                       <View style={styles.corridorPathStep}>
-                        <View style={[styles.pathDot, { backgroundColor: '#00705a' }]} />
+                        <View style={[styles.pathDot, { backgroundColor: '#0284C7' }]} />
                         <View style={{ flex: 1 }}>
                           <Text style={styles.pathLabel}>ORIGIN / LOADING</Text>
                           <Text style={styles.pathValue}>{loadingPt}</Text>
@@ -474,7 +474,7 @@ export default function ProjectsScreen() {
           {detailTab === 'financials' && (
             <View style={styles.sectionContainer}>
               <View style={styles.sectionHeader}>
-                <Feather name="dollar-sign" size={14} color="#00705a" style={{ marginRight: 6 }} />
+                <Feather name="dollar-sign" size={14} color="#0284C7" style={{ marginRight: 6 }} />
                 <Text style={styles.sectionTitle}>FINANCIAL SUMMARY & LEDGER</Text>
               </View>
 
@@ -489,7 +489,7 @@ export default function ProjectsScreen() {
 
                 <View style={styles.finRow}>
                   <Text style={styles.finLabel}>Estimated Contract Value</Text>
-                  <Text style={[styles.finValue, { color: '#00705a' }]}>
+                  <Text style={[styles.finValue, { color: '#0284C7' }]}>
                     {estimatedCost ? `₹${Number(estimatedCost).toLocaleString('en-IN')}` : '-'}
                   </Text>
                 </View>
@@ -634,7 +634,7 @@ export default function ProjectsScreen() {
         {/* Card Footer Tap Prompt */}
         <View style={styles.cardFooter}>
           <Text style={styles.cardFooterText}>View Details</Text>
-          <Feather name="arrow-right" size={14} color="#00705a" />
+          <Feather name="arrow-right" size={14} color="#0284C7" />
         </View>
       </TouchableOpacity>
     );
@@ -736,7 +736,7 @@ export default function ProjectsScreen() {
       {/* Projects List */}
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#00705a" />
+          <ActivityIndicator size="large" color="#0284C7" />
         </View>
       ) : (
         <FlatList
@@ -750,8 +750,8 @@ export default function ProjectsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              colors={['#00705a']}
-              tintColor="#00705a"
+              colors={['#0284C7']}
+              tintColor="#0284C7"
             />
           }
         />
@@ -763,7 +763,7 @@ export default function ProjectsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   header: {
     flexDirection: 'row',
@@ -789,14 +789,13 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   headerTitle: {
-    fontFamily: 'Geist',
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: '800',
     color: '#0F172A',
+    letterSpacing: -0.5,
   },
   headerSubtitle: {
-    fontFamily: 'Geist',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
     color: '#64748B',
     marginTop: 1,
@@ -805,8 +804,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 8,
+    paddingBottom: 4,
   },
   segmentedTab: {
     flex: 1,
@@ -817,17 +816,17 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   segmentedTabActive: {
-    borderBottomColor: '#00705a',
+    borderBottomColor: '#0284C7',
   },
   segmentedText: {
-    fontFamily: 'Geist',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
   },
   segmentedTextActive: {
-    color: '#00705a',
-    fontWeight: '800',
+    color: '#0284C7',
+    fontWeight: '700',
+    fontSize: 12,
   },
   searchContainer: {
     paddingHorizontal: 16,
@@ -839,7 +838,7 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -848,7 +847,6 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '500',
     color: '#0F172A',
@@ -889,7 +887,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   idBadgeText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
     color: '#334155',
@@ -910,53 +907,48 @@ const styles = StyleSheet.create({
     marginRight: 5,
   },
   statusText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '700',
   },
   projectName: {
-    fontFamily: 'Geist',
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 6,
-    lineHeight: 22,
+    marginBottom: 3,
+    lineHeight: 17,
   },
   clientRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 3,
   },
   clientText: {
-    fontFamily: 'Geist',
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#64748B',
     flex: 1,
   },
   divisionPill: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
     marginLeft: 6,
   },
   divisionPillText: {
-    fontFamily: 'Geist',
-    fontSize: 10,
+    fontSize: 8.5,
     fontWeight: '700',
     color: '#64748B',
   },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   locationText: {
-    fontFamily: 'Geist',
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '500',
     color: '#64748B',
     flex: 1,
@@ -965,23 +957,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   specChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
   specChipText: {
-    fontFamily: 'Geist',
-    fontSize: 11,
+    fontSize: 9.5,
     fontWeight: '600',
-    color: '#334155',
+    color: '#475569',
   },
   cardFooter: {
     flexDirection: 'row',
@@ -989,13 +980,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
-    paddingTop: 10,
+    paddingTop: 8,
   },
   cardFooterText: {
-    fontFamily: 'Geist',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#00705a',
+    color: '#0284C7',
   },
   emptyContainer: {
     alignItems: 'center',
@@ -1013,14 +1003,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   emptyTitle: {
-    fontFamily: 'Geist',
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: 4,
   },
   emptySubtitle: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '500',
     color: '#64748B',
@@ -1033,7 +1021,7 @@ const styles = StyleSheet.create({
   // ═══════════════════════════════════════════════════════════════════════════
   fullScreenRoot: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   fullScreenHeader: {
     flexDirection: 'row',
@@ -1058,14 +1046,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   fullScreenHeaderId: {
-    fontFamily: 'Geist',
     fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: 0.4,
   },
   fullScreenHeaderSubtitle: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '500',
     color: '#64748B',
@@ -1107,13 +1093,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   detailTabText: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
   },
   detailTabTextActive: {
-    color: '#00705a',
+    color: '#0284C7',
     fontWeight: '800',
   },
 
@@ -1130,7 +1115,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   sectionTitle: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '800',
     color: '#64748B',
@@ -1157,23 +1141,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   compactSpecLabel: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
   },
   compactSpecValue: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
     textAlign: 'right',
   },
   compactSpecSub: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '600',
-    color: '#00705a',
+    color: '#0284C7',
     marginTop: 1,
   },
 
@@ -1203,14 +1184,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   routeNodeLabel: {
-    fontFamily: 'Geist',
     fontSize: 9,
     fontWeight: '800',
     color: '#94A3B8',
     letterSpacing: 0.5,
   },
   routeNodeValue: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
@@ -1230,7 +1209,7 @@ const styles = StyleSheet.create({
   routeTransitBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 6,
@@ -1239,7 +1218,6 @@ const styles = StyleSheet.create({
     marginLeft: 16,
   },
   routeTransitText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '600',
     color: '#64748B',
@@ -1247,14 +1225,13 @@ const styles = StyleSheet.create({
 
   // Directives
   directivesCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 14,
   },
   directivesText: {
-    fontFamily: 'Geist',
     fontSize: 13,
     lineHeight: 20,
     fontWeight: '500',
@@ -1278,13 +1255,11 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F1F5F9',
   },
   corridorNameText: {
-    fontFamily: 'Geist',
     fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
   },
   corridorSubText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '500',
     color: '#64748B',
@@ -1299,14 +1274,13 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   corridorStatusText: {
-    fontFamily: 'Geist',
     fontSize: 10,
     fontWeight: '700',
     color: '#059669',
   },
   corridorPathBox: {
     marginTop: 14,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -1324,14 +1298,12 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   pathLabel: {
-    fontFamily: 'Geist',
     fontSize: 9,
     fontWeight: '800',
     color: '#94A3B8',
     letterSpacing: 0.5,
   },
   pathValue: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
@@ -1345,7 +1317,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pathModeText: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '600',
     color: '#64748B',
@@ -1358,19 +1329,16 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F1F5F9',
   },
   corridorItemName: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '600',
     color: '#0F172A',
   },
   corridorItemDist: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '700',
-    color: '#00705a',
+    color: '#0284C7',
   },
   corridorEmptyNote: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '500',
     color: '#94A3B8',
@@ -1397,13 +1365,11 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F1F5F9',
   },
   finLabel: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '600',
     color: '#64748B',
   },
   finValue: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '800',
     color: '#0F172A',
@@ -1416,7 +1382,6 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   ledgerTitle: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '800',
     color: '#0F172A',
@@ -1431,20 +1396,17 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F1F5F9',
   },
   txDesc: {
-    fontFamily: 'Geist',
     fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
   },
   txDate: {
-    fontFamily: 'Geist',
     fontSize: 11,
     fontWeight: '500',
     color: '#94A3B8',
     marginTop: 2,
   },
   txAmount: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '800',
   },
@@ -1454,14 +1416,12 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
   },
   ledgerEmptyTitle: {
-    fontFamily: 'Geist',
     fontSize: 14,
     fontWeight: '800',
     color: '#475569',
     marginBottom: 4,
   },
   ledgerEmptySub: {
-    fontFamily: 'Geist',
     fontSize: 12,
     fontWeight: '500',
     color: '#94A3B8',
@@ -1475,18 +1435,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     borderRadius: 14,
     paddingVertical: 14,
     marginTop: 8,
-    shadowColor: '#00705a',
+    shadowColor: '#0284C7',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 6,
     elevation: 3,
   },
   fullScreenBackBtnText: {
-    fontFamily: 'Geist',
     fontSize: 15,
     fontWeight: '800',
     color: '#FFFFFF',

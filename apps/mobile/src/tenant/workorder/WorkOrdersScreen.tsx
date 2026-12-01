@@ -439,10 +439,10 @@ export default function WorkOrdersScreen({ navigation }: any) {
             activeOpacity={0.7}
           >
             <View style={styles.customMatchIconCircle}>
-              <Ionicons name="add" size={13} color="#00705a" />
+              <Ionicons name="add" size={13} color="#0284C7" />
             </View>
             <Text style={styles.customMatchText} numberOfLines={1}>
-              Use "<Text style={{ fontWeight: '800', color: '#00705a' }}>{trimmedQuery}</Text>"
+              Use "<Text style={{ fontWeight: '800', color: '#0284C7' }}>{trimmedQuery}</Text>"
             </Text>
             <View style={styles.customPill}>
               <Text style={styles.customPillText}>Custom</Text>
@@ -483,7 +483,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   ) : null}
                 </View>
                 {isSelected && (
-                  <Ionicons name="checkmark" size={16} color="#00705a" style={{ marginLeft: 6 }} />
+                  <Ionicons name="checkmark" size={16} color="#0284C7" style={{ marginLeft: 6 }} />
                 )}
               </TouchableOpacity>
             );
@@ -755,7 +755,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 90 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#00705a']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#0284C7']} />}
       >
         {/* Segmented Filter Control */}
         <View style={styles.segmentedControlTrack}>
@@ -818,7 +818,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
           const isInProgress = wo.status === 'In Progress';
           const isPending = wo.status === 'Pending' || wo.status === 'Pending Approval';
           const isCompleted = wo.status === 'Completed';
-          const accentColor = isInProgress ? '#00705a' : isPending ? '#D97706' : isCompleted ? '#2563EB' : '#64748B';
+          const accentColor = isInProgress ? '#0284C7' : isPending ? '#D97706' : isCompleted ? '#2563EB' : '#64748B';
 
           return (
             <TouchableOpacity
@@ -894,10 +894,10 @@ export default function WorkOrdersScreen({ navigation }: any) {
                 activeOpacity={0.7}
               >
                 {syncing ? (
-                  <ActivityIndicator size="small" color="#00705a" />
+                  <ActivityIndicator size="small" color="#0284C7" />
                 ) : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                    <Feather name="refresh-cw" size={11} color="#00705a" />
+                    <Feather name="refresh-cw" size={11} color="#0284C7" />
                     <Text style={styles.syncTopBtnText}>Sync</Text>
                   </View>
                 )}
@@ -955,7 +955,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   <Text style={[styles.dropdownInputText, !formClientName && styles.placeholderText]} numberOfLines={1}>
                     {formClientName || 'Select client or type custom name...'}
                   </Text>
-                  <Feather name={activePicker === 'client' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'client' ? "#00705a" : "#64748B"} />
+                  <Feather name={activePicker === 'client' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'client' ? "#0284C7" : "#64748B"} />
                 </TouchableOpacity>
 
                 {/* Inline Dropdown Directly Below Field */}
@@ -973,7 +973,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   <Text style={[styles.dropdownInputText, !formDivisionName && styles.placeholderText]} numberOfLines={1}>
                     {formDivisionName || 'Select division...'}
                   </Text>
-                  <Feather name={activePicker === 'division' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'division' ? "#00705a" : "#64748B"} />
+                  <Feather name={activePicker === 'division' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'division' ? "#0284C7" : "#64748B"} />
                 </TouchableOpacity>
 
                 {/* Inline Dropdown Directly Below Field */}
@@ -991,7 +991,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   <Text style={[styles.dropdownInputText, !formProjectName && styles.placeholderText]} numberOfLines={1}>
                     {formProjectName || 'Select project or type custom...'}
                   </Text>
-                  <Feather name={activePicker === 'project' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'project' ? "#00705a" : "#64748B"} />
+                  <Feather name={activePicker === 'project' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'project' ? "#0284C7" : "#64748B"} />
                 </TouchableOpacity>
 
                 {/* Inline Dropdown Directly Below Field */}
@@ -1014,7 +1014,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   <Text style={[styles.dropdownInputText, !formLoadingLocation && styles.placeholderText]} numberOfLines={1}>
                     {formLoadingLocation || 'Select work site or type origin...'}
                   </Text>
-                  <Feather name={activePicker === 'loadingLocation' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'loadingLocation' ? "#00705a" : "#64748B"} />
+                  <Feather name={activePicker === 'loadingLocation' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'loadingLocation' ? "#0284C7" : "#64748B"} />
                 </TouchableOpacity>
 
                 {/* Inline Dropdown Directly Below Field */}
@@ -1032,7 +1032,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   <Text style={[styles.dropdownInputText, !formUnloadingLocation && styles.placeholderText]} numberOfLines={1}>
                     {formUnloadingLocation || 'Select work site or type destination...'}
                   </Text>
-                  <Feather name={activePicker === 'unloadingLocation' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'unloadingLocation' ? "#00705a" : "#64748B"} />
+                  <Feather name={activePicker === 'unloadingLocation' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'unloadingLocation' ? "#0284C7" : "#64748B"} />
                 </TouchableOpacity>
 
                 {/* Inline Dropdown Directly Below Field */}
@@ -1086,7 +1086,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                           <Text style={styles.modeCardSub}>{m.sub}</Text>
                         </View>
                         {isSelected && (
-                          <Ionicons name="checkmark-circle" size={16} color="#00705a" />
+                          <Ionicons name="checkmark-circle" size={16} color="#0284C7" />
                         )}
                       </TouchableOpacity>
                     );
@@ -1110,7 +1110,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   <Text style={[styles.dropdownInputText, !formCommodity && styles.placeholderText]} numberOfLines={1}>
                     {formCommodity || 'Select commodity...'}
                   </Text>
-                  <Feather name={activePicker === 'commodity' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'commodity' ? "#00705a" : "#64748B"} />
+                  <Feather name={activePicker === 'commodity' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'commodity' ? "#0284C7" : "#64748B"} />
                 </TouchableOpacity>
 
                 {/* Inline Dropdown Directly Below Field */}
@@ -1162,7 +1162,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   <Text style={[styles.dropdownInputText, !formRateType && styles.placeholderText]} numberOfLines={1}>
                     {formRateType || 'Select rate basis...'}
                   </Text>
-                  <Feather name={activePicker === 'rateType' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'rateType' ? "#00705a" : "#64748B"} />
+                  <Feather name={activePicker === 'rateType' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'rateType' ? "#0284C7" : "#64748B"} />
                 </TouchableOpacity>
 
                 {/* Inline Dropdown Directly Below Field */}
@@ -1209,7 +1209,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                   <Text style={[styles.dropdownInputText, !formPaymentTerms && styles.placeholderText]} numberOfLines={1}>
                     {formPaymentTerms || 'Select payment terms...'}
                   </Text>
-                  <Feather name={activePicker === 'paymentTerms' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'paymentTerms' ? "#00705a" : "#64748B"} />
+                  <Feather name={activePicker === 'paymentTerms' ? "chevron-up" : "chevron-down"} size={16} color={activePicker === 'paymentTerms' ? "#0284C7" : "#64748B"} />
                 </TouchableOpacity>
 
                 {/* Inline Dropdown Directly Below Field */}
@@ -1271,7 +1271,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                     onPress={() => openCalendar('startDate')}
                     activeOpacity={0.7}
                   >
-                    <Feather name="calendar" size={15} color={formStartDate ? "#00705a" : "#94A3B8"} />
+                    <Feather name="calendar" size={15} color={formStartDate ? "#0284C7" : "#94A3B8"} />
                     <Text style={[styles.datePickerInputText, !formStartDate && styles.placeholderText]} numberOfLines={1}>
                       {formStartDate || 'Select start date...'}
                     </Text>
@@ -1285,7 +1285,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
                     onPress={() => openCalendar('dueDate')}
                     activeOpacity={0.7}
                   >
-                    <Feather name="calendar" size={15} color={formDueDate ? "#00705a" : "#94A3B8"} />
+                    <Feather name="calendar" size={15} color={formDueDate ? "#0284C7" : "#94A3B8"} />
                     <Text style={[styles.datePickerInputText, !formDueDate && styles.placeholderText]} numberOfLines={1}>
                       {formDueDate || 'Select due date...'}
                     </Text>
@@ -1572,7 +1572,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
               </View>
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Target Scope:</Text>
-                <Text style={[styles.detailValue, { color: '#00705a', fontWeight: '900' }]}>
+                <Text style={[styles.detailValue, { color: '#0284C7', fontWeight: '900' }]}>
                   {selectedOrder?.targetQuantity || selectedOrder?.contractQuantity || '10,000'} {selectedOrder?.unit || selectedOrder?.contractQuantityUnit || 'MT'}
                 </Text>
               </View>
@@ -1585,7 +1585,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
               {selectedOrder?.estimatedCost ? (
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>Estimated Value:</Text>
-                  <Text style={[styles.detailValue, { color: '#00705a', fontWeight: '900' }]}>
+                  <Text style={[styles.detailValue, { color: '#0284C7', fontWeight: '900' }]}>
                     ₹{Number(selectedOrder.estimatedCost).toLocaleString('en-IN')}
                   </Text>
                 </View>
@@ -1650,7 +1650,7 @@ export default function WorkOrdersScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   appBar: {
     flexDirection: 'row',
@@ -1676,21 +1676,21 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   appBarTitle: {
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: '800',
     color: '#0F172A',
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   appBarSubtitle: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
     color: '#64748B',
     marginTop: 1,
   },
@@ -1698,14 +1698,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#00705a',
-    height: 36,
+    backgroundColor: '#46B351',
+    height: 34,
     paddingHorizontal: 12,
-    borderRadius: 9,
+    borderRadius: 8,
     flexShrink: 0,
-    shadowColor: '#00705a',
+    shadowColor: '#46B351',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.15,
     shadowRadius: 4,
     elevation: 2,
   },
@@ -1724,7 +1724,7 @@ const styles = StyleSheet.create({
   kpiCard: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderWidth: 1,
@@ -1732,13 +1732,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   kpiNum: {
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '800',
     color: '#0F172A',
   },
   kpiLabel: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#64748B',
     marginTop: 2,
   },
@@ -1837,7 +1837,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   woCodeBadge: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
@@ -1848,7 +1848,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-    color: '#00705a',
+    color: '#0284C7',
   },
   statusBadge: {
     flexDirection: 'row',
@@ -1881,10 +1881,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   woTitle: {
-    fontSize: 13.5,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
     color: '#0F172A',
-    lineHeight: 19,
+    lineHeight: 17,
     marginVertical: 2,
   },
   compactMetaRow: {
@@ -1893,20 +1893,20 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   scopeVal: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#00705a',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#46B351',
   },
   contractorVal: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#475569',
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#64748B',
     maxWidth: 140,
   },
   dueDateVal: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#64748B',
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#94A3B8',
   },
   metaDot: {
     fontSize: 10,
@@ -1917,7 +1917,7 @@ const styles = StyleSheet.create({
   // Modal Screen Styles
   modalScreen: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   modalAppBar: {
     flexDirection: 'row',
@@ -1950,11 +1950,11 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   modalSaveHeaderBtn: {
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     paddingHorizontal: 15,
     paddingVertical: 7,
     borderRadius: 8,
-    shadowColor: '#00705a',
+    shadowColor: '#0284C7',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 3,
@@ -1992,7 +1992,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   fieldInput: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 10,
@@ -2019,8 +2019,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   segmentedUnitBtnActive: {
-    backgroundColor: '#00705a',
-    shadowColor: '#00705a',
+    backgroundColor: '#0284C7',
+    shadowColor: '#0284C7',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.15,
     shadowRadius: 2,
@@ -2044,7 +2044,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 12,
@@ -2052,7 +2052,7 @@ const styles = StyleSheet.create({
   },
   modeCardActive: {
     backgroundColor: '#F0FDF4',
-    borderColor: '#00705a',
+    borderColor: '#0284C7',
   },
   modeIconCircle: {
     width: 32,
@@ -2063,7 +2063,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modeIconCircleActive: {
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
   },
   modeCardTitle: {
     fontSize: 12,
@@ -2071,7 +2071,7 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   modeCardTitleActive: {
-    color: '#00705a',
+    color: '#0284C7',
     fontWeight: '800',
   },
   modeCardSub: {
@@ -2096,8 +2096,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   chipBtnActive: {
-    backgroundColor: '#00705a',
-    borderColor: '#00705a',
+    backgroundColor: '#0284C7',
+    borderColor: '#0284C7',
   },
   chipBtnText: {
     fontSize: 10.5,
@@ -2129,7 +2129,7 @@ const styles = StyleSheet.create({
   calcCostVal: {
     fontSize: 15.5,
     fontWeight: '800',
-    color: '#00705a',
+    color: '#0284C7',
   },
 
   // Loss Toggle Row
@@ -2145,11 +2145,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
   },
   lossToggleBtnActive: {
-    backgroundColor: '#00705a',
-    borderColor: '#00705a',
+    backgroundColor: '#0284C7',
+    borderColor: '#0284C7',
   },
   lossToggleText: {
     fontSize: 11,
@@ -2161,13 +2161,13 @@ const styles = StyleSheet.create({
   },
 
   modalPrimaryActionBtn: {
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     height: 48,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 8,
-    shadowColor: '#00705a',
+    shadowColor: '#0284C7',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.22,
     shadowRadius: 5,
@@ -2207,7 +2207,7 @@ const styles = StyleSheet.create({
   detailOrderNum: {
     fontSize: 12,
     fontWeight: '900',
-    color: '#00705a',
+    color: '#0284C7',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
   detailOrderTitle: {
@@ -2258,7 +2258,7 @@ const styles = StyleSheet.create({
   fieldPickerLink: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#00705a',
+    color: '#0284C7',
   },
   dropdownInput: {
     flexDirection: 'row',
@@ -2272,8 +2272,8 @@ const styles = StyleSheet.create({
     height: 44,
   },
   dropdownInputActive: {
-    borderColor: '#00705a',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#0284C7',
+    backgroundColor: '#FFFFFF',
   },
   dropdownInputText: {
     fontSize: 13,
@@ -2297,7 +2297,7 @@ const styles = StyleSheet.create({
   syncTopBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#00705a',
+    color: '#0284C7',
   },
 
   // Minimal, Professional Inline Dropdown Card
@@ -2318,7 +2318,7 @@ const styles = StyleSheet.create({
   dropdownSearchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -2388,7 +2388,7 @@ const styles = StyleSheet.create({
     color: '#1E293B',
   },
   dropdownItemTitleActive: {
-    color: '#00705a',
+    color: '#0284C7',
     fontWeight: '800',
   },
   dropdownItemSubtitle: {
@@ -2415,8 +2415,8 @@ const styles = StyleSheet.create({
     height: 44,
   },
   datePickerInputActive: {
-    borderColor: '#00705a',
-    backgroundColor: '#F8FAFC',
+    borderColor: '#0284C7',
+    backgroundColor: '#FFFFFF',
   },
   datePickerInputText: {
     fontSize: 12.5,
@@ -2446,7 +2446,7 @@ const styles = StyleSheet.create({
     elevation: 20,
   },
   calendarHeaderBanner: {
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     paddingTop: 16,
     paddingBottom: 14,
     paddingHorizontal: 16,
@@ -2510,7 +2510,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   calendarPresetChipTextActive: {
-    color: '#00705a',
+    color: '#0284C7',
     fontWeight: '800',
   },
   calendarBody: {
@@ -2527,7 +2527,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     justifyContent: 'center',
@@ -2566,8 +2566,8 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   calendarDayCellSelected: {
-    backgroundColor: '#00705a',
-    shadowColor: '#00705a',
+    backgroundColor: '#0284C7',
+    shadowColor: '#0284C7',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
@@ -2575,7 +2575,7 @@ const styles = StyleSheet.create({
   },
   calendarDayCellToday: {
     borderWidth: 1.5,
-    borderColor: '#00705a',
+    borderColor: '#0284C7',
   },
   calendarDayText: {
     fontSize: 12.5,
@@ -2591,7 +2591,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   calendarDayTextToday: {
-    color: '#00705a',
+    color: '#0284C7',
     fontWeight: '800',
   },
   calendarFooter: {
@@ -2615,7 +2615,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   calendarConfirmBtn: {
-    backgroundColor: '#00705a',
+    backgroundColor: '#0284C7',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 10,
